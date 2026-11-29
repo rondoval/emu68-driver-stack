@@ -1,3 +1,119 @@
+# Release notes — Emu68 driver stack 2.4.0
+
+Changes since 2.3.0.
+
+## The video libraries moved to Kinora
+
+- **`videocodec.library` and everything on it come with Kinora now**, the film
+  player, from its own archive and Installer: `videocore.codec`, `rpivid.codec`
+  (H.265 on the HEVC block of a Pi 4 or CM4, new), `vcjpeg.datatype`, `VCGrab` and
+  `VCInfo`. Kinora's Installer also installs them without the player, for other
+  programs: <https://github.com/rondoval/kinora>.
+- **This archive keeps the link they need**, `vchiq.device`, with `videocore.audio`
+  on it. The installer offers `vchiq.device` as a part of its own, unticked, with
+  `VCHIQInfo`.
+- **`VCInfo` is `VCHIQInfo` here**, and checks the link only: Emu68, the `cma`
+  overlay, `vchiq.device`, the firmware and its temperature, throttling and
+  `gpu_mem`. Kinora's `VCInfo` checks the video libraries.
+- **Nothing installed is removed.** Video libraries installed from 2.3 keep working
+  until Kinora's Installer replaces them, the old `C:VCInfo` with them.
+- **Removing `vchiq.device` from memory no longer crashes** when a program opens it,
+  or the Amiga reboots, at the same moment (0.8).
+
+## Networking
+
+- **One Ethernet driver for every TCP/IP stack.** `genet.device` 5.1 replaces
+  both the netdev 4.x driver and the SANA-II 3.x one: the bundled stack uses its
+  fast netdev interface, Roadshow, AmiTCP and Miami its SANA-II one, at the speed
+  each had before. The installer no longer asks which driver, only whether, and
+  `genet-stats` and `netdev-stats` install with it and work beside either stack.
+- **SANA-II stacks get what only the netdev driver had:** the link settings in
+  `ENV:genet.prefs`, interrupt tuning through `netdev-stats`, and they come up
+  without a cable plugged in.
+- **The bundled stack picks the fast interface by itself** (lwip-amiga 1.9,
+  `bsdsocket.library` 4.109).
+- **Two programs opening the Ethernet device at the same moment** no longer set it
+  up twice or crash it later (`genet.device` 5.1).
+
+## USB
+
+- **USB audio at high rates plays cleanly, and isochronous streams cost far less
+  CPU** (`xhci.device` 6.6). Completions come in batches every 1 to 8 ms instead of an
+  interrupt a packet, so 192 kHz playback on a CM4 takes about 8 % of the CPU instead
+  of about 40 %. Playback at 176.4 and 192 kHz no longer drops out.
+- **Ctrl-Amiga-Amiga no longer loses what a filesystem on a USB drive was still
+  writing** (`xhci.device` 6.6, `xhci-legacy.device` 5.8): the USB controller keeps
+  running until filesystems such as PFS3 have written their pending data.
+- **Taking a USB controller offline no longer corrupts memory, and one on PCIe can be
+  added back without a reboot; the Pi's own USB port no longer answers up to 0.1 s
+  late** (`xhci.device` 6.6, `xhci-legacy.device` 5.8).
+
+## Storage
+
+- **Emu68 virtual drives on NVMe** (`nvme.device` 1.9). A partition of type `0x76`
+  (MBR) or Emu68's GPT type that holds a whole RDB disk, as on Emu68's SD card, shows
+  up as a unit of `nvmevd.device`: its partitions mount and boot from there, and
+  HDToolBox can edit it. See "Virtual drives" in its README.
+- **Ctrl-Amiga-Amiga resets at once again, and no longer loses what a filesystem on
+  an NVMe drive was still writing.** The drive was shut down before PFS3 and the like
+  had written their pending data; now it waits for them.
+- **HDToolBox from AmigaOS 3.9 can install and partition an NVMe drive** (issue #25):
+  SCSI commands now report their data, status and errors as SCSI tools expect, and
+  drives and virtual drives report a disk geometry, worked out from their size.
+- **Fixes:** drives with a short command queue, such as the Kioxia BG4, work;
+  namespaces with 4 KiB sectors report their real size to partitioning
+  tools; opening `nvme.device` with flag bit 0 set no longer makes the unit refuse
+  every request; a SCSI READ with `scsi_Flags` left at 0 no longer writes; filesystems
+  stored in a drive's RDB load in cases that failed before; a damaged RDB is no
+  longer used; the drive's clock is set from the real time, also with `nvme.device`
+  in a custom Kickstart image, where it was set to 1978; `nvmeadm get-feature`, or
+  any program sending an admin command without a buffer, no longer has the drive
+  write to memory address 0, and `get-feature` no longer reports failures that are
+  not there.
+
+## Interrupts
+
+- **A memory flush no longer switches every driver's interrupts off**
+  (`gic400.library` 1.11). With no driver using the library, or with a second copy
+  of it in memory, `Avail FLUSH` removed it: NVMe crawled, Ethernet stopped and
+  Ctrl-Amiga-Amiga took 10 seconds. Emu68 runs its own copy from its ROM, so the fix
+  arrives with an Emu68 that carries 1.11. Don't put the library in a custom
+  Kickstart image.
+
+## For developers
+
+- **The video libraries' headers and examples left `Developer/`** with the libraries:
+  `videocodec.h` and its backend interface, `VCPlay` and `VCShow` come with Kinora.
+  `devices/vchiq.h` stays.
+- **emu68-common 2.7.0:** `bitops.h`, atomic bit operations for a word several tasks
+  change (`set_bit()`, `test_and_clear_bit()` and the rest, one `bset`/`bclr` each);
+  `reset_guard_remove()` refuses while a reset is under way, so a driver is not
+  expunged under a `C:Reboot` that is still quiescing it.
+- **emu68-common 2.6.0:** `byteorder.h` works on either byte order, with `be16`/
+  `be32`/`be64` and the `__be` types; the device-tree helpers read their cells with
+  `be32()`. `reset_guard_set_defer()` and `reset_guard_done()` let a driver that
+  filesystems sit on finish Ctrl-Amiga-Amiga from its own task, after they have
+  written their data.
+
+## Component versions in this release
+
+| Component | Version | Detailed notes |
+|---|---|---|
+| `emu68-common` (support library) | **2.7.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-common/blob/v2.7.0/RELEASE-NOTES.md) |
+| `gic400.library` | **1.11** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-gic400-library/blob/v1.11/RELEASE-NOTES.md) |
+| `bcmpcie.library` | **2.7** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-pcie-library/blob/v2.7/RELEASE-NOTES.md) |
+| `openpci.library` | 45.13 | bundled with `bcmpcie.library` |
+| `xhci.device` (6.x) | **6.6** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v6.6/RELEASE-NOTES.md) |
+| `xhci-legacy.device` (5.x) | **5.8** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v5.8/RELEASE-NOTES.md) |
+| `genet.device` (netdev and SANA-II) | **5.1** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-genet-driver/blob/v5.1/RELEASE-NOTES.md) |
+| `nvme.device` | **1.9** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-nvme-driver/blob/v1.9/RELEASE-NOTES.md) |
+| lwip-amiga (TCP/IP stack) | **1.9** — ships `bsdsocket.library` **4.109** | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.9/RELEASE-NOTES.md) |
+| VideoCore: `vchiq.device`, `videocore.audio` | **0.8** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-vchiq-driver/blob/v0.8/RELEASE-NOTES.md) |
+
+New versions are in bold.
+
+---
+
 # Release notes — Emu68 driver stack 2.3.0
 
 Changes since 2.2.0. The Pi's VideoCore now works for the Amiga: hardware video,
@@ -45,9 +161,7 @@ take the `-rangeops` archive. `VCInfo` checks the setup and says what to fix.
 
 - **`videocodec`: hardware video and pictures.** `videocodec.library` decodes H.264
   and MJPEG video and JPEG, PNG, GIF, BMP, TGA and PPM pictures on the Pi's VideoCore,
-  encodes H.264 and JPEG, and scales pictures, while the 68k stays almost idle. A version of
-  MintVID plays videos through it (MintVID itself may never carry this: see the
-  ReadMe).
+  encodes H.264 and JPEG, and scales pictures, while the 68k stays almost idle.
 - **`VCGrab`** comes with it: a commodity that records an RTG screen to an MKV file,
   and grabs stills, at about 5% of the 68k for 1080p at 30 fps.
 - **`vcjpeg.datatype`: faster JPEG pictures in every program** that loads pictures
