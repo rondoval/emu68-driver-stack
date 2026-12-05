@@ -1,3 +1,42 @@
+# Release notes — Emu68 driver stack 2.4.1
+
+Changes since 2.4.0.
+
+## USB
+
+- **The Pi 4's USB-A ports no longer stay dead after some starts** (`xhci.device` 6.7,
+  `xhci-legacy.device` 5.9). When the event ring segment table (ERST) crossed a 4 KB page
+  boundary, the VL805 could not read it and reported nothing at all: no device on those
+  ports worked, and Neptune USB and `USBList` hung. Whether it crossed depended on where the
+  table landed in memory, so it came and went between starts, 2.3.0 and 2.4.0 alike.
+- **A USB controller that stops answering no longer hangs the USB stack**
+  (`xhci.device` 6.7): the driver gives up on a command after 2 seconds.
+
+## For developers
+
+- **PCIe errors left from an earlier start are cleared when `bcmpcie.library` starts**
+  (2.8), so the next error is recorded too. The `-serial` archives print the old errors on the
+  serial port first, with the packet that failed.
+
+## Component versions in this release
+
+| Component | Version | Detailed notes |
+|---|---|---|
+| `emu68-common` (support library) | 2.7.0 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-common/blob/v2.7.0/RELEASE-NOTES.md) |
+| `gic400.library` | 1.11 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-gic400-library/blob/v1.11/RELEASE-NOTES.md) |
+| `bcmpcie.library` | **2.8** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-pcie-library/blob/v2.8/RELEASE-NOTES.md) |
+| `openpci.library` | 45.13 | bundled with `bcmpcie.library` |
+| `xhci.device` (6.x) | **6.7** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v6.7/RELEASE-NOTES.md) |
+| `xhci-legacy.device` (5.x) | **5.9** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v5.9/RELEASE-NOTES.md) |
+| `genet.device` (netdev and SANA-II) | 5.1 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-genet-driver/blob/v5.1/RELEASE-NOTES.md) |
+| `nvme.device` | 1.9 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-nvme-driver/blob/v1.9/RELEASE-NOTES.md) |
+| lwip-amiga (TCP/IP stack) | 1.9 — ships `bsdsocket.library` 4.109 | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.9/RELEASE-NOTES.md) |
+| VideoCore: `vchiq.device`, `videocore.audio` | 0.8 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-vchiq-driver/blob/v0.8/RELEASE-NOTES.md) |
+
+New versions are in bold.
+
+---
+
 # Release notes — Emu68 driver stack 2.4.0
 
 Changes since 2.3.0.
