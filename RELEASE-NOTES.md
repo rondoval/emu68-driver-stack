@@ -1,3 +1,59 @@
+# Release notes — Emu68 driver stack 2.4.2
+
+Changes since 2.4.1.
+
+**If you have an NVMe drive, install this release:** it fixes two faults in `nvme.device`
+that can damage files.
+
+## Storage
+
+- **Large reads and writes no longer damage their last few kilobytes** (`nvme.device` 1.10).
+  On a drive that takes 2 MiB or more in one command, up to the last 4 KiB of some transfers
+  were read or written wrong. It happened on partitions with MaxTransfer above about 2 MiB:
+  those set to the `0x00FFFFFF` our README recommends, and every FAT, exFAT and NTFS partition
+  the driver mounts by itself. All earlier versions have the fault, so large files written to
+  such a partition may be damaged: check the ones that matter, or copy them again from the
+  original. Contributed by mariuszk911.
+- **Drives that keep their mapping tables in Amiga memory** (Host Memory Buffer) can no longer
+  have them overwritten by stale data from the CPU cache, which could corrupt data.
+  Contributed by mariuszk911. Such a drive also gets that memory back after the driver
+  recovers it from an error; it used to run slower until the next start.
+- **Drives that take 16 MiB or more in one command** no longer fail large transfers with a read
+  or write error.
+
+## USB
+
+- **A device plugged in after a safe eject is noticed again** on the CM4's USB port and the
+  Pi 4's USB-C port (`xhci.device` 6.8, `xhci-legacy.device` 5.10). After an eject, nothing
+  plugged in there was found until a restart; with `xhci.device`, the same happened after a
+  device that failed to start.
+- **A USB drive that Neptune USB resets to recover it comes back** (`xhci.device` 6.8). It used
+  to stay unusable until it was unplugged or the Amiga restarted.
+- **A suspended USB device can wake itself** on those same two ports, also behind a hub
+  (`xhci-legacy.device` 5.10): a key press brings a suspended keyboard back. Before, it stayed
+  asleep and did not type.
+- **USB audio playback takes a little less CPU** (`xhci.device` 6.8): about 1 % less of a CM4's
+  at 44.1 kHz.
+
+## Component versions in this release
+
+| Component | Version | Detailed notes |
+|---|---|---|
+| `emu68-common` (support library) | **2.8.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-common/blob/v2.8.0/RELEASE-NOTES.md) |
+| `gic400.library` | 1.11 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-gic400-library/blob/v1.11/RELEASE-NOTES.md) |
+| `bcmpcie.library` | 2.8 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-pcie-library/blob/v2.8/RELEASE-NOTES.md) |
+| `openpci.library` | 45.13 | bundled with `bcmpcie.library` |
+| `xhci.device` (6.x) | **6.8** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v6.8/RELEASE-NOTES.md) |
+| `xhci-legacy.device` (5.x) | **5.10** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v5.10/RELEASE-NOTES.md) |
+| `genet.device` (netdev and SANA-II) | 5.1 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-genet-driver/blob/v5.1/RELEASE-NOTES.md) |
+| `nvme.device` | **1.10** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-nvme-driver/blob/v1.10/RELEASE-NOTES.md) |
+| lwip-amiga (TCP/IP stack) | 1.9 — ships `bsdsocket.library` 4.109 | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.9/RELEASE-NOTES.md) |
+| VideoCore: `vchiq.device`, `videocore.audio` | 0.8 | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-vchiq-driver/blob/v0.8/RELEASE-NOTES.md) |
+
+New versions are in bold.
+
+---
+
 # Release notes — Emu68 driver stack 2.4.1
 
 Changes since 2.4.0.
