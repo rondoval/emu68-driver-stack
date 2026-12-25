@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14)
-project(emu68_driver_stack VERSION 2.4.2 LANGUAGES NONE)
+project(emu68_driver_stack VERSION 3.0.0 LANGUAGES NONE)
 
 include(ExternalProject)
 
@@ -281,6 +281,7 @@ function(add_stack_project target source_dir)
     # Record the target so the aggregate 'stack' target can depend on the full
     # set without a hand-maintained list that has to be kept in sync.
     set_property(GLOBAL APPEND PROPERTY EMU68_STACK_TARGETS ${target})
+    set_property(GLOBAL APPEND PROPERTY EMU68_STACK_SOURCES "${source_dir}")
 endfunction()
 
 # Add all stack projects.  Debug-emitting components additionally receive the
@@ -307,6 +308,16 @@ add_stack_project(emu68-vchiq-driver "${EMU68_VCHIQ_SOURCE_DIR}" DEPENDS emu68-c
 get_property(_stack_targets GLOBAL PROPERTY EMU68_STACK_TARGETS)
 add_custom_target(stack ALL DEPENDS ${_stack_targets})
 
+# No component may have a peripheral's address in its source: it comes from the device
+# tree.  Every component builds on emu68-common, so this runs before all of them.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+get_property(_stack_sources GLOBAL PROPERTY EMU68_STACK_SOURCES)
+add_custom_target(address-literal-check
+    COMMAND ${Python3_EXECUTABLE} -I "${EMU68_COMMON_SOURCE_DIR}/scripts/address-literal-check.py" ${_stack_sources}
+    COMMENT "Addresses in the source"
+    VERBATIM)
+add_dependencies(emu68-common address-literal-check)
+
 # ---------------------------------------------------------------------------
 # package target — creates emu68-drivers-<version>.lha for distribution.
 # The amiga-build-container image ships the archiver (lha), and scripts/docker-build.sh
@@ -331,8 +342,8 @@ endfunction()
 
 emu68_read_version(COMMON_VERSION  "${EMU68_COMMON_SOURCE_DIR}/CMakeLists.txt")
 emu68_read_version(GIC400_VERSION  "${EMU68_GIC400_SOURCE_DIR}/CMakeLists.txt")
-emu68_read_version(BCMPCIE_VERSION "${EMU68_PCIE_SOURCE_DIR}/CMakeLists.txt")
-emu68_read_version(OPENPCI_VERSION "${EMU68_PCIE_SOURCE_DIR}/openpci.library/CMakeLists.txt")
+emu68_read_version(PCIE_VERSION    "${EMU68_PCIE_SOURCE_DIR}/CMakeLists.txt")
+emu68_read_version(OPENPCI_VERSION "${EMU68_PCIE_SOURCE_DIR}/compat/CMakeLists.txt")
 emu68_read_version(XHCI_VERSION    "${EMU68_XHCI_CONTEXT_SOURCE_DIR}/CMakeLists.txt")
 emu68_read_version(XHCI_LEGACY_VERSION "${EMU68_XHCI_LEGACY_SOURCE_DIR}/CMakeLists.txt")
 emu68_read_version(GENET_VERSION   "${EMU68_GENET_NETDEV_SOURCE_DIR}/CMakeLists.txt")
@@ -357,7 +368,7 @@ set(BSDSOCKET_VERSION "4.${_bsdsocket_rev}")
 set(EMU68_DOC_COMPONENTS
     "emu68-common|${EMU68_COMMON_SOURCE_DIR}|MPL-2.0 OR GPL-2.0+|COMMON_VERSION"
     "emu68-gic400-library|${EMU68_GIC400_SOURCE_DIR}|MPL-2.0 OR GPL-2.0+|GIC400_VERSION"
-    "emu68-pcie-library|${EMU68_PCIE_SOURCE_DIR}|GPL-2.0 (bcmpcie/openpci/lspci)|BCMPCIE_VERSION"
+    "emu68-pcie-library|${EMU68_PCIE_SOURCE_DIR}|GPL-2.0 (pcie, its host-bridge modules, bcmpcie/openpci/lspci)|PCIE_VERSION"
     "emu68-xhci-driver-context|${EMU68_XHCI_CONTEXT_SOURCE_DIR}|GPL-2.0|XHCI_VERSION"
     "emu68-xhci-driver-legacy|${EMU68_XHCI_LEGACY_SOURCE_DIR}|GPL-2.0|XHCI_LEGACY_VERSION"
     "emu68-genet-driver-netdev|${EMU68_GENET_NETDEV_SOURCE_DIR}|GPL-2.0 / MPL-2.0 (per-file SPDX)|GENET_VERSION"
@@ -468,7 +479,7 @@ file(WRITE "${CMAKE_BINARY_DIR}/installer/VERSIONS.txt"
 "emu68 Driver Stack ${PACKAGE_VERSION} - component versions:
 
   gic400.library         ${GIC400_VERSION}
-  bcmpcie.library        ${BCMPCIE_VERSION}
+  pcie.library           ${PCIE_VERSION}
   xhci.device            ${XHCI_VERSION}
   xhci-legacy.device     ${XHCI_LEGACY_VERSION}
   genet.device           ${GENET_VERSION}
@@ -539,7 +550,7 @@ foreach(_entry IN LISTS EMU68_DOC_COMPONENTS)
     string(APPEND _licenses "\n")
 endforeach()
 string(APPEND _licenses
-"Shipped binaries -> component:\n  gic400.library    -> emu68-gic400-library\n  Developer/Autodocs/gic400.doc, Developer/FD/gic400_lib.fd -> emu68-gic400-library\n  bcmpcie.library   -> emu68-pcie-library\n  openpci.library   -> emu68-pcie-library\n  lspci             -> emu68-pcie-library\n  xhci.device          -> emu68-xhci-driver-context\n  xhci-legacy.device   -> emu68-xhci-driver-legacy\n  genet.device      -> emu68-genet-driver-netdev\n  genet-stats       -> emu68-genet-driver-netdev\n  nvme.device       -> emu68-nvme-driver (and its mounter, BSD-2-Clause)\n  nvmeinfo, nvmeadm -> emu68-nvme-driver\n  bsdsocket.library -> lwip-amiga\n  netdev-stats      -> lwip-amiga\n  netinfo           -> lwip-amiga\n  mdns              -> lwip-amiga\n  AddNetInterface, RemoveNetInterface, NetShutdown, arp -> lwip-amiga\n  GetNetStatus, ShowNetStatus -> lwip-amiga\n  ping, traceroute  -> lwip-amiga\n  NetLogViewer      -> lwip-amiga\n  NetSpeed          -> lwip-amiga\n  vchiq.device      -> emu68-vchiq-driver\n  AHI/videocore.audio, AudioModes/VIDEOCORE -> emu68-vchiq-driver\n  VCHIQInfo         -> emu68-vchiq-driver\n  Developer/Tools/VCHIQTest -> emu68-vchiq-driver\n  emu68check        -> emu68-common\n\nemu68-common is the shared support library linked into the above; it also\nships the emu68check capability probe the Install script runs from the\narchive (never copied to C:).\n")
+"Shipped binaries -> component:\n  gic400.library    -> emu68-gic400-library\n  Developer/Autodocs/gic400.doc, Developer/FD/gic400_lib.fd -> emu68-gic400-library\n  pcie.library      -> emu68-pcie-library\n  bcm2711-pcie.hostbridge, bcm2712-pcie.hostbridge -> emu68-pcie-library\n  bcmpcie.library   -> emu68-pcie-library (forwarder to pcie.library)\n  openpci.library   -> emu68-pcie-library\n  lspci             -> emu68-pcie-library\n  xhci.device          -> emu68-xhci-driver-context\n  xhci-legacy.device   -> emu68-xhci-driver-legacy\n  genet.device      -> emu68-genet-driver-netdev\n  genet-stats       -> emu68-genet-driver-netdev\n  nvme.device       -> emu68-nvme-driver (and its mounter, BSD-2-Clause)\n  nvmeinfo, nvmeadm -> emu68-nvme-driver\n  bsdsocket.library -> lwip-amiga\n  netdev-stats      -> lwip-amiga\n  netinfo           -> lwip-amiga\n  mdns              -> lwip-amiga\n  AddNetInterface, RemoveNetInterface, NetShutdown, arp -> lwip-amiga\n  GetNetStatus, ShowNetStatus -> lwip-amiga\n  ping, traceroute  -> lwip-amiga\n  NetLogViewer      -> lwip-amiga\n  NetSpeed          -> lwip-amiga\n  vchiq.device      -> emu68-vchiq-driver\n  AHI/videocore.audio, AudioModes/VIDEOCORE -> emu68-vchiq-driver\n  VCHIQInfo         -> emu68-vchiq-driver\n  Developer/Tools/VCHIQTest -> emu68-vchiq-driver\n  emu68check        -> emu68-common\n\nemu68-common is the shared support library linked into the above; it also\nships the emu68check capability probe the Install script runs from the\narchive (never copied to C:).\n")
 file(WRITE "${CMAKE_BINARY_DIR}/installer/Licenses" "${_licenses}")
 
 # Per-component documentation copy commands for the package target.  Each component
@@ -604,16 +615,17 @@ add_custom_target(package
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/Developer" "${PACKAGE_STAGE}/Developer"
     # Public SDK headers under Developer/include/.  proto/clib/inline/pragmas hold
-    # only the shipped libraries' headers (gic400, bcmpcie; emu68-common's sit at
+    # only the shipped libraries' headers (gic400, pcie, pcihostbridge; emu68-common's sit at
     # the install/include/ root) -> copy those four wholesale.  devices/, libraries/ and net/ are enumerated to ship
     # only the curated set:
     #   devices/nvme.h (not nvme_defs.h); devices/netdev.h, the NIC driver ABI - a
     #     third party can write a netdev driver or stack against it (BSD-3-Clause,
     #     exec/types.h only); devices/vchiq.h, VideoCore firmware services as Exec
     #     I/O (BSD-3-Clause, exec/ headers only);
-    #   the gic400, bcmpcie and openpci library headers, minus pci_constants.h
+    #   the gic400, pcie and openpci library headers, minus pci_constants.h
     #     and pci_ids.h; pci_irq.h, the interrupt attach/detach helpers xhci and
-    #     nvme use;
+    #     nvme use; bcmpcie*.h, the pcie headers' names before 3.0;
+    #     pcihostbridge.h, what a host-bridge module implements;
     #   net/if_arp_ioctl.h, below.
     # None of them includes anything but NDK headers, which keeps emu68-common out
     # entirely (nothing pulls in types.h).
@@ -640,6 +652,9 @@ add_custom_target(package
     COMMAND ${CMAKE_COMMAND} -E make_directory "${PACKAGE_STAGE}/Developer/include/libraries"
     COMMAND ${CMAKE_COMMAND} -E copy
         "${CMAKE_INSTALL_PREFIX}/include/libraries/gic400.h"
+        "${CMAKE_INSTALL_PREFIX}/include/libraries/pcie.h"
+        "${CMAKE_INSTALL_PREFIX}/include/libraries/pcie_errors.h"
+        "${CMAKE_INSTALL_PREFIX}/include/libraries/pcihostbridge.h"
         "${CMAKE_INSTALL_PREFIX}/include/libraries/bcmpcie.h"
         "${CMAKE_INSTALL_PREFIX}/include/libraries/bcmpcie_errors.h"
         "${CMAKE_INSTALL_PREFIX}/include/libraries/openpci.h"

@@ -446,13 +446,13 @@
 ; Other components - asked after USB and the network, the parts most installs
 ; are for.  Tools have no boxes: each comes with the component it serves.
 ;
-; gic400.library and bcmpcie.library can be installed on their own (for other
+; gic400.library and pcie.library can be installed on their own (for other
 ; PCIe software), but any selected driver pulls in the libraries it needs
 ; automatically - you can never end up with a driver whose library is missing.
 ; So only an EXPERT sees their boxes, unticked; below that the choice string is
 ; empty, which hides the box and keeps the bit numbering.
 ;
-; openpci.library is the openpci API over bcmpcie.library, for programs such as
+; openpci.library is the openpci API over pcie.library, for programs such as
 ; identify.library that list PCI devices through it.  C/emu68check OPENPCI tells
 ; whose LIBS:openpci.library is installed: RC 0 ours, 5 another one, 10 none.
 ; Another one is most likely a real PCI board's (Mediator, Prometheus, G-REX),
@@ -461,7 +461,7 @@
 ; ---------------------------------------------------------------------------
 
 ; Bit layout of the selection mask:
-;   0 gic400.library  1 bcmpcie.library  2 openpci.library  3 nvme
+;   0 gic400.library  1 pcie.library  2 openpci.library  3 nvme
 ;   4 vchiq.device  5 videocore.audio
 ; Default 8 = bit 3 (nvme), plus bit 2 (openpci) unless another openpci.library
 ; is installed; libraries derived as needed.  vchiq.device (the VideoCore link,
@@ -477,15 +477,15 @@
 (if (exists "DEVS:vchiq.device" (noreq)) (set #features-default (+ #features-default 16)))
 (if (exists "DEVS:AHI/videocore.audio" (noreq)) (set #features-default (+ #features-default 32)))
 (set #choice-gic400 "")
-(set #choice-bcmpcie "")
+(set #choice-pcie "")
 (set #help-libs "")
 (if (= @user-level 2)
     (
         (set #choice-gic400 "gic400.library  (interrupt controller)")
-        (set #choice-bcmpcie "bcmpcie.library (PCIe bus)")
+        (set #choice-pcie "pcie.library (PCIe bus)")
         (set #help-libs
             (cat
-                "gic400.library and bcmpcie.library are needed\n"
+                "gic400.library and pcie.library are needed\n"
                 "by the drivers and are installed automatically\n"
                 "with them - tick a library only if you want it\n"
                 "on its own, with no driver.\n\n"
@@ -524,7 +524,7 @@
             )
             (choices
                 #choice-gic400
-                #choice-bcmpcie
+                #choice-pcie
                 "openpci.library (for identify.library)"
                 "nvme.device     (NVMe storage)"
                 "vchiq.device    (VideoCore link, experimental)"
@@ -536,7 +536,7 @@
 )
 
 (set #sel-gic400      (IN #features 0))
-(set #sel-bcmpcie     (IN #features 1))
+(set #sel-pcie     (IN #features 1))
 (set #install-openpci (IN #features 2))
 (set #install-nvme    (IN #features 3))
 (set #install-vchiq   (IN #features 4))
@@ -559,7 +559,7 @@
             )
             (help
                 "This openpci.library forwards the openpci API\n"
-                "to bcmpcie.library, the Pi's PCIe bus.  Only\n"
+                "to pcie.library, the Pi's PCIe bus.  Only\n"
                 "one openpci.library can be installed; keep the\n"
                 "one you have if a PCI board uses it.\n\n"
                 @askbool-help
@@ -572,15 +572,15 @@
 ; ---------------------------------------------------------------------------
 ; Dependency resolution (union of explicit selection and derived needs)
 ; ---------------------------------------------------------------------------
-(set #need-bcmpcie (OR #sel-bcmpcie (OR #install-xhci (OR #install-nvme #install-openpci))))
+(set #need-pcie (OR #sel-pcie (OR #install-xhci (OR #install-nvme #install-openpci))))
 
-; lspci, the PCIe diagnostic tool, comes with bcmpcie.library.  C/emu68check
+; lspci, the PCIe diagnostic tool, comes with pcie.library.  C/emu68check
 ; LSPCI tells whose C:lspci is installed, with the RCs of OPENPCI.  Another one
 ; is most likely a PCI board's, so it is replaced only when the user says so; a
 ; NOVICE keeps it.
 (set #lspci-rc (run "C/emu68check LSPCI" (safe)))
 (set #lspci-other (AND (<> #lspci-rc 0) (<> #lspci-rc 10)))
-(set #install-lspci #need-bcmpcie)
+(set #install-lspci #need-pcie)
 (if (AND #install-lspci #lspci-other)
     (if (= @user-level 0)
         (set #install-lspci 0)
@@ -590,14 +590,14 @@
                     (cat
                         "Another lspci is installed in C:, most likely\n"
                         "a PCI board's (Mediator, Prometheus, G-REX).\n\n"
-                        "The one that comes with bcmpcie.library\n"
+                        "The one that comes with pcie.library\n"
                         "lists the Pi's PCIe bus instead.\n\n"
                         "Replace it?"
                     )
                 )
                 (help
                     "Answer No to keep your lspci as it is;\n"
-                    "bcmpcie.library is installed either way.\n\n"
+                    "pcie.library is installed either way.\n\n"
                     @askbool-help
                 )
                 (default 0)
@@ -612,7 +612,7 @@
 ; gic400.library from its ROM board (that copy is already in exec's library
 ; list, so OpenLibrary never reaches LIBS:) - the closing message says so.  The
 ; bundled stack on its own does not need it.
-(set #install-gic400 (OR #need-bcmpcie (OR #install-genet (OR #install-link #sel-gic400))))
+(set #install-gic400 (OR #need-pcie (OR #install-genet (OR #install-link #sel-gic400))))
 
 ; The stack can be installed with no genet at all (an Ethernet SANA-II card is
 ; reason enough), so it counts as a component in its own right.
@@ -640,7 +640,12 @@
 (set #need-devs 0)
 (set #need-c 0)
 (if #install-gic400  (set #need-libs (+ #need-libs (getsize "LIBS/gic400.library"))))
-(if #need-bcmpcie    (set #need-libs (+ #need-libs (getsize "LIBS/bcmpcie.library"))))
+(if #need-pcie
+    (set #need-libs (+ #need-libs (+ (getsize "LIBS/pcie.library")
+                                     (+ (getsize "LIBS/bcm2711-pcie.hostbridge")
+                                        (+ (getsize "LIBS/bcm2712-pcie.hostbridge")
+                                           (getsize "LIBS/bcmpcie.library"))))))
+)
 (if #install-openpci (set #need-libs (+ #need-libs (getsize "LIBS/openpci.library"))))
 (if #usb-context     (set #need-devs (+ #need-devs (getsize "DEVS/USBHardware/xhci.device"))))
 (if #usb-legacy      (set #need-devs (+ #need-devs (getsize "DEVS/USBHardware/xhci-legacy.device"))))
@@ -740,7 +745,7 @@
 (if #install-gic400
     (
         (set #sum-libs "gic400")
-        (if #need-bcmpcie (set #sum-libs (cat #sum-libs ", bcmpcie")))
+        (if #need-pcie (set #sum-libs (cat #sum-libs ", pcie")))
         (if #install-openpci (set #sum-libs (cat #sum-libs ", openpci")))
         (set #sum (cat #sum "* Libraries: " #sum-libs "\n"))
     )
@@ -760,14 +765,30 @@
 ; ---------------------------------------------------------------------------
 (complete 0)
 
-; Track whether the installed bcmpcie.library is the bundled build, so lspci can
-; follow it (lspci comes only with bcmpcie, so this is always set when lspci is
+; Track whether the installed pcie.library is the bundled build, so lspci can
+; follow it (lspci comes only with pcie, so this is always set when lspci is
 ; on).
-(set #bundled-bcmpcie 0)
+(set #bundled-pcie 0)
 
 ; Libraries -> LIBS:
 (if #install-gic400  (P_copyver "LIBS/gic400.library"  "LIBS:" "gic400.library"))
-(if #need-bcmpcie    (set #bundled-bcmpcie (P_copyver "LIBS/bcmpcie.library" "LIBS:" "bcmpcie.library")))
+;
+; pcie.library drives the bus through a host-bridge module, one per kind of Pi,
+; which it opens by the name the Pi's device tree gives its PCIe bridge:
+; bcm2711-pcie.hostbridge on a Pi 4 or CM4, bcm2712-pcie.hostbridge on a Pi 5.
+; Both are installed; the machine loads its own.
+;
+; bcmpcie.library is what pcie.library was called before 3.0.  It is now a
+; forwarder to pcie.library, for programs that still open the old name.  It
+; must replace an installed 2.x: that one is a second driver for the same bus.
+(if #need-pcie
+    (
+        (set #bundled-pcie (P_copyver "LIBS/pcie.library" "LIBS:" "pcie.library"))
+        (P_copyver "LIBS/bcm2711-pcie.hostbridge" "LIBS:" "bcm2711-pcie.hostbridge")
+        (P_copyver "LIBS/bcm2712-pcie.hostbridge" "LIBS:" "bcm2712-pcie.hostbridge")
+        (P_copyver "LIBS/bcmpcie.library" "LIBS:" "bcmpcie.library")
+    )
+)
 (if #install-openpci (P_copyver "LIBS/openpci.library" "LIBS:" "openpci.library"))
 (complete 30)
 
@@ -924,13 +945,13 @@
 
 (complete 80)
 
-; Diagnostic tool -> C:.  Keep our lspci in lockstep with bcmpcie.library: install
-; it when the installed bcmpcie is the bundled build.  Skip only when a newer
-; bcmpcie was kept AND our lspci already exists - that tool pairs with the
+; Diagnostic tool -> C:.  Keep our lspci in lockstep with pcie.library: install
+; it when the installed pcie is the bundled build.  Skip only when a newer
+; pcie was kept AND our lspci already exists - that tool pairs with the
 ; library we left in place.  With no lspci, or another one the user agreed to
 ; replace (#install-lspci is clear when they did not), always install it.
 (if #install-lspci
-    (if (OR #bundled-bcmpcie (<> #lspci-rc 0))
+    (if (OR #bundled-pcie (<> #lspci-rc 0))
         (P_copyforce "C/lspci" "C:")
     )
 )

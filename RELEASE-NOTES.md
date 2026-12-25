@@ -1,3 +1,83 @@
+# Release notes - Emu68 driver stack 3.0.0
+
+Changes since 2.4.2.
+
+## Before you upgrade
+
+- **`bcmpcie.library` is now `pcie.library`** (3.0), **and each kind of Pi has a module of its
+  own beside it** in `LIBS:`: `bcm2711-pcie.hostbridge` for the Pi 4, Pi 400 and CM4,
+  `bcm2712-pcie.hostbridge` for the Pi 5. The Installer puts them in place. A `bcmpcie.library`
+  stays as a forwarder, so drivers built for the old name keep working.
+- **Install the whole release, not single files.** `nvme.device` 1.11, `xhci.device` 6.9 and
+  `xhci-legacy.device` 5.11 need `pcie.library`; with an old `bcmpcie.library` alone they do not
+  start.
+- **No 2.x `bcmpcie.library` may stay on the system.** It sets the PCIe port up a second time as
+  soon as an old program opens it (an old `lspci` is enough), and USB and NVMe then stop until
+  the next reset; a system booted from NVMe loses its system disk. The Installer replaces the one
+  in `LIBS:`; look for copies elsewhere.
+- **A custom Kickstart needs `pcie.library` and the Pi's module** (`bcm2711-pcie.hostbridge` on
+  a CM4 or Pi 4) in place of `bcmpcie.library`. Install this release on the disk before you boot
+  such a Kickstart for the first time: with no `bcmpcie.library` in the ROM, AmigaOS loads a 2.x
+  one left in `LIBS:`, with the effect above.
+
+## Raspberry Pi 5
+
+- **The USB ports work** (`xhci.device` 6.9, with Neptune), at USB 3.0 speed in the blue ones,
+  with an Emu68 for the Pi 5 that hands them over to AmigaOS. Add **both unit 0 and unit 1** of
+  `xhci.device` in Neptune USB: each has one USB 3.0 and one USB 2.0 port.
+- **The external PCIe connector works** (`pcie.library` 3.0), with an Emu68 for the Pi 5 that
+  hands the port over to AmigaOS. An NVMe drive on it is found after every power-on, and the
+  bootloader's boot order does not have to name NVMe. With nothing connected `lspci` shows the
+  port alone.
+
+## Storage
+
+- **A drive whose interrupt cannot be attached still works** (`nvme.device` 1.11), for example
+  when `gic400.library` is missing; the driver used to give up on it. It is then much slower:
+  if a drive is unusually slow, check that `gic400.library` is installed.
+- **A partition whose RDB entry has no usable geometry is no longer mounted** (`nvme.device`
+  1.11). Only a damaged or hand-made RDB has one, and such a partition could start over the RDB
+  itself. If a partition is missing, check it in HDToolBox.
+
+## USB
+
+- **Pulling a keyboard or mouse out of a USB hub no longer stops every other USB device**
+  (`xhci.device` 6.9, `xhci-legacy.device` 5.11). It happened now and then when the device was
+  in use, and lasted until the Amiga was restarted. The other devices may now pause for a second
+  or so.
+- **USB goes on sooner after a command times out** (`xhci.device` 6.9, `xhci-legacy.device`
+  5.11): it could stand still for another 5 seconds. With `xhci-legacy.device`, a device that did
+  not answer when it was plugged in could also make the next attempts fail.
+- **Keyboards, mice, serial adapters and other slow devices on a hub recover better from an
+  error** (`xhci-legacy.device` 5.11).
+
+## VideoCore
+
+- **Ready for Ctrl-Amiga-Amiga on a USB keyboard** (`vchiq.device` 0.9) with Neptune 6.6, whose
+  keyboard class runs every reset handler. That reset restarts only the 68k, and `vchiq.device`
+  now closes the link to the VideoCore before it, so the next start resumes the link instead of
+  repairing it.
+
+## Component versions in this release
+
+| Component | Version | Detailed notes |
+|---|---|---|
+| `emu68-common` (support library) | **3.0.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-common/blob/v3.0.0/RELEASE-NOTES.md) |
+| `gic400.library` | **1.12** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-gic400-library/blob/v1.12/RELEASE-NOTES.md) |
+| `pcie.library`, with `bcm2711-pcie.hostbridge` and `bcm2712-pcie.hostbridge` | **3.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-pcie-library/blob/v3.0/RELEASE-NOTES.md) |
+| `bcmpcie.library` (forwarder) | **3.0** | bundled with `pcie.library` |
+| `openpci.library` (forwarder) | **45.14** | bundled with `pcie.library` |
+| `xhci.device` (6.x) | **6.9** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v6.9/RELEASE-NOTES.md) |
+| `xhci-legacy.device` (5.x) | **5.11** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v5.11/RELEASE-NOTES.md) |
+| `genet.device` (netdev and SANA-II) | **5.2** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-genet-driver/blob/v5.2/RELEASE-NOTES.md) |
+| `nvme.device` | **1.11** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-nvme-driver/blob/v1.11/RELEASE-NOTES.md) |
+| lwip-amiga (TCP/IP stack) | 1.9, ships `bsdsocket.library` 4.109 | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.9/RELEASE-NOTES.md) |
+| VideoCore: `vchiq.device`, `videocore.audio` | **0.9** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-vchiq-driver/blob/v0.9/RELEASE-NOTES.md) |
+
+New versions are in bold.
+
+---
+
 # Release notes — Emu68 driver stack 2.4.2
 
 Changes since 2.4.1.

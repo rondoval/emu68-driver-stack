@@ -22,7 +22,7 @@ as an experiment, the link to the Pi's VideoCore and sound through it.
 
 ## What you get
 
-- **USB** — `xhci.device` (for Neptune) or `xhci-legacy.device` (for classic Poseidon 4.x) drives the USB controllers on the Pi 4 / CM4. Each one
+- **USB** — `xhci.device` (for Neptune) or `xhci-legacy.device` (for classic Poseidon 4.x) drives the USB controllers of the Pi 4 and CM4; `xhci.device` also those of the Pi 5. Each one
   is a separate unit that has to be added to your USB stack on its own; the
   driver's own documentation lists which units your board has. Needs a USB
   stack — [Neptune](https://github.com/rondoval/neptune-usb-stack) or classic Poseidon 4.x -
@@ -47,14 +47,15 @@ as an experiment, the link to the Pi's VideoCore and sound through it.
   jack, and `VCHIQInfo` checks the link. The installer leaves these unticked. The
   video libraries on the same link (`videocodec.library` with H.264 and H.265,
   `vcjpeg.datatype`, `VCGrab`) come with [Kinora](https://github.com/rondoval/kinora).
-- **Supporting libraries** — `gic400.library` and `bcmpcie.library`, which the
+- **Supporting libraries** — `gic400.library` and `pcie.library` (with a host-bridge module for each kind of Pi), which the
   drivers need and the installer brings along, with the `lspci` tool, and
   `openpci.library` for programs such as `identify.library`.
 
 ## Requirements
 
 - A Raspberry Pi 4 or CM4 running [Emu68](https://github.com/michalsc/Emu68)
-  **1.1 alpha.1 or newer**
+  **1.1 alpha.1 or newer**. On a Raspberry Pi 5, with an Emu68 made for it, `xhci.device` and
+  `nvme.device` work; the Ethernet and VideoCore drivers here are for the Pi 4 and CM4
 - AmigaOS 3.x
 - For USB: a USB stack, Neptune or classic Poseidon 4.x (not included — see
   *What to download and install* below)

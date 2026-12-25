@@ -105,18 +105,29 @@ COMPONENTS
 
 gic400.library @GIC400_VERSION@ (LIBS:)
   The interrupt controller library every driver here needs, including
-  bcmpcie.library. Installed like any other library in the stack. If your
+  pcie.library. Installed like any other library in the stack. If your
   Emu68 carries its own copy, that one is already in memory at boot and the
   drivers use it, so the LIBS: file is simply never opened - harmless, and it
   keeps things working on an Emu68 without the library.
 
-bcmpcie.library @BCMPCIE_VERSION@ (LIBS:)
-  Talks to the Pi's PCIe bus: brings the link up, finds the devices on it and
-  makes them available to the drivers.
+pcie.library @PCIE_VERSION@ (LIBS:)
+  Talks to the Pi's PCIe bus: finds the devices on it and makes them available
+  to the drivers. Until 3.0 it was called bcmpcie.library.
+
+bcm2711-pcie.hostbridge, bcm2712-pcie.hostbridge (LIBS:)
+  What pcie.library needs to know about one kind of Pi: how to switch its
+  PCIe port on and bring the link up. The first is for the Pi 4, Pi 400 and
+  CM4, the second for the Pi 5's external PCIe connector. Both are installed;
+  pcie.library loads the one that fits the machine.
+
+bcmpcie.library @PCIE_VERSION@ (LIBS:)
+  The old name of pcie.library, kept for programs that still open it. It only
+  passes their calls on to pcie.library.
 
 xhci.device, xhci-legacy.device (DEVS:USBHardware/)
-  USB 2.0/3.0 for the Raspberry Pi 4 / CM4. Every USB controller it finds is a
-  separate UNIT, and each unit has to be added to your USB stack on its own -
+  USB 2.0/3.0 for the Raspberry Pi 4 / CM4, and with xhci.device also for the
+  Pi 5 (add its units 0 and 1). Every USB controller it finds is a separate
+  UNIT, and each unit has to be added to your USB stack on its own -
   which units exist depends on your board. See the driver's own README in
   Documentation/emu68-xhci-driver-context/ (or .../-legacy/ for the 5.x
   version) for the unit numbering.
@@ -253,7 +264,7 @@ videocore.audio @VCHIQ_VERSION@ (DEVS:AHI, DEVS:AudioModes) [experimental]
 
 openpci.library @OPENPCI_VERSION@ (LIBS:)
   The openpci API for programs that list PCI devices through it, such as
-  identify.library; it forwards those calls to bcmpcie.library. Only one
+  identify.library; it forwards those calls to pcie.library. Only one
   openpci.library can be installed: if another one is there - most likely a
   real PCI expansion board's (Mediator, Prometheus, G-REX, ...) - the
   installer leaves it unticked and asks before replacing it, since that
@@ -261,7 +272,7 @@ openpci.library @OPENPCI_VERSION@ (LIBS:)
 
 lspci (C:)
   Lists the devices found on the PCIe bus. Run it from a Shell to check the
-  link is up and everything was detected. Installed with bcmpcie.library; if
+  link is up and everything was detected. Installed with pcie.library; if
   another lspci is in C: - most likely a PCI board's - the installer asks
   before replacing it.
 
@@ -289,10 +300,10 @@ Poseidon 4.x machine whose xhci.device is still the 5.x driver, installing the
 Then pick the other components from a checklist (vchiq.device, the VideoCore
 link, and videocore.audio, its sound, are experimental and unticked). Tools
 come with what they serve: nvmeinfo and nvmeadm with nvme.device, lspci with
-bcmpcie.library, VCHIQInfo with vchiq.device. The installer pulls in the
+pcie.library, VCHIQInfo with vchiq.device. The installer pulls in the
 libraries the drivers need automatically, so you cannot end up with a driver
 whose library is missing; in Expert mode the checklist also offers
-gic400.library and bcmpcie.library on their own. The VideoCore parts start
+gic400.library and pcie.library on their own. The VideoCore parts start
 ticked once they are installed, so an upgrade replaces them. The last screen
 before anything is copied lists what will be installed; Abort there leaves
 your system as it was.
@@ -409,6 +420,8 @@ REQUIREMENTS
 ------------
 
   - Raspberry Pi 4 or CM4 running @CACHE_OPS_FIRMWARE_REQ@
+  - Or a Raspberry Pi 5 with an Emu68 made for it, for xhci.device and
+    nvme.device alone
   - AmigaOS 3.x
   - USB stack (for the xhci drivers), distributed separately. The 6.x driver
     needs Neptune 6.2 or newer (6.2 was published as "Poseidon for AmigaOS");

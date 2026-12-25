@@ -32,6 +32,9 @@ Arguments go to `cmake --build`; configure-time options go through `EMU68_CONFIG
 
 - **`./build.sh` with no flags builds and uploads to a live Amiga.** Use `--build` for a build alone; `./build.sh --help` has the knobs.
 - The wrapper never pulls: `proto/devicetree.h: No such file` means a stale image, so `docker pull ghcr.io/rondoval/amiga-build-container:gcc-v16.2` once. The `devicetree.resource`, `mailbox.resource`, `cma.resource` and Picasso96 headers come with that image.
+- Headers are the image's NDK 3.2 and nothing else: no compatibility code for other NDKs (const
+  probes, `#ifndef` guards around NDK list macros, defensive includes). `minlist.h`'s
+  `_NewMinList` stays: it spares the Kickstart V45 requirement.
 - Edit `installer/*.in`, never the generated `Install` and `ReadMe`.
 - After editing a C file, build the affected target and confirm zero errors and zero warnings before reporting done.
 
@@ -54,7 +57,7 @@ Never read the Exec base from address 4: on PiStorm that is an Amiga-bus cycle (
 
 Every function that calls Exec, `pool_*`, `cache_pre_dma`/`cache_post_dma` and other emu68-common macros included, starts with `struct ExecBase *SysBase = p->sysBase;`, `p` being one of its parameters. The init function stores the base from a6 in the device or library base, and each context struct gets a copy when created. Interrupt servers and init functions name their a6 parameter `SysBase`; a header `static inline` binds it from its own context parameter.
 
-`__NOLIBBASE__` comes first: without it a missing local compiles silently against a global `SysBase` and fails only at link time. No build check enforces this rule. Only the serial debug sink and the nvme mounter's boot point may read address 4.
+`__NOLIBBASE__` comes first: without it a missing local compiles silently against a global `SysBase` and fails only at link time. No build check enforces this rule. Only the debug sinks (`src/debug.c` of emu68-common, in debug builds) and the nvme mounter's boot point may read address 4.
 
 ### Warnings
 
@@ -65,9 +68,49 @@ All components build with `-Wall -Wconversion -Wsign-conversion -Wshadow -Wmissi
 
 `cmake/toolchain.cmake` owns the code-generation flags: never put `-m68040`, `-mhard-float` or `-fomit-frame-pointer` in a component.
 
+### Code style
+
+- Braces on their own line for functions, control statements, `case` blocks, `else` and struct,
+  union and enum heads; an initializer's brace stays on the `= {` line. `case` sits at its
+  `switch`'s level, one label per line. `/* */` comments only.
+- Indent as the file does: tabs in `emu68-common` and `emu68-vchiq-driver`, 4 spaces in nvme's
+  device layer. The mounter's files other than the vdrive ones keep their K&R layout and `//`.
+- Declare variables at first use, initialised there; loop counters in the `for`. Code taken from
+  Linux or U-Boot loses its top-of-function declarations too.
+- Full-word names (`device`, `unit`, `transfer`, `count`); `io`, `i`, `SysBase`, `cdb` and `lba`
+  stay. `return x;`, never `return(x);`.
+- Every function has a kernel-doc comment: `/** name() - What it does.`, an `@param:` line for
+  each parameter (an LVO's base with its register, `(A6)`), and `Return:` when it returns a value.
+  Comments start with a verb and use the API's own names (`GetMsg()`, `io_Error`).
+- Every structure field has a trailing comment saying what it holds: unit, special values, which
+  context writes it. A pad says what it keeps aligned.
+- No magic numbers: opcodes, status codes and flag bits get names; wire formats are packed structs
+  with a `_Static_assert` on their size, and lengths come from `sizeof` and `offsetof`.
+- An enum's values live in the enum's type wherever they are stored, passed or returned; a stored
+  one gets a fixed underlying type of its width (`enum x : UBYTE`).
+- Functions stay below cyclomatic complexity 10 and never pass 15, unless the component's gate
+  sets its own limit; repeated logic becomes one helper, repeated data one table.
+
 ### Memory
 
 Only Emu68 Fast RAM (the Pi's DRAM, the device tree's `/memory`) is DMA-reachable; Chip RAM and Zorro III or accelerator Fast RAM are not. Use `pool_alloc` for non-DMA structs, `dma_alloc` for DMA buffers and `slab_alloc` for hot-path fixed-size DMA objects. Free `dma_alloc` memory only with `dma_free`, never `dma_pool_region_free` or `FreePooled`. Signatures are in `emu68-common`'s README.
+
+### Lifecycle
+
+- Exec calls `OpenDevice()`, `CloseDevice()` and the expunge under `Forbid()`, which any wait in
+  them breaks. A driver whose open or close waits serialises all three with a semaphore in its
+  base (`openLock` in xhci and genet): open and close hold it around their work, the expunge
+  defers (`LIBF_DELEXP`) unless `AttemptSemaphore()` gets it, and a close runs a pending expunge
+  after releasing it. An expunge never waits.
+- An interrupt server reads the task slot it signals once and skips a NULL one: a close stops the
+  unit task before it removes the server, and `drv_task_exit()` clears the slot. Don't reorder
+  instead: a task still running could open the interrupt gate again after the server is gone.
+- A flag or counter word changed by one instruction (`or.l`, `and.l`, `addq`) loses no update on
+  the one 68k; a C read-modify-write across statements can. Bits that several tasks change go
+  through `bitops.h`.
+- Read what a teardown step needs before the step that frees it: xhci's deregister clears the
+  controller, so the unit's close takes the PCI device first, or the board stays owned and a
+  re-add fails with "PCI device already owned".
 
 ### Module layout and LTO
 
@@ -90,6 +133,8 @@ The reasons are in `emu68-common/cmake/` (`Emu68CommonModuleLayout.cmake`, `Emu6
 - `AND` and `OR` take two operands: nest them.
 - Every question comes before the summary screen, and nothing is written before it, except the newer-file question and the Installer's own `startup` confirmation, which need the copy phase.
 - A query that must run in Pretend mode needs `(safe)`, or it returns 0 there.
+- The Installer language has no greyed-out choice: an empty string in a `choices` list hides that
+  choice (Installer 42.6 and later), and that is the only way to take one away.
 - `emu68check`'s file queries look for a string only our build of that file carries; the string's first character must not recur in it.
 
 ## Validation
@@ -97,4 +142,4 @@ The reasons are in `emu68-common/cmake/` (`Emu68CommonModuleLayout.cmake`, `Emu6
 - Validate stack-wide from this repo when a change touches exported headers, generated SFD headers or CMake package config.
 - If a downstream component stops configuring, check that the upstream one was rebuilt **and installed** into the shared prefix first.
 - A missing component-local `build/` is no failure: the superbuild creates build trees lazily.
-- No automated tests at this level; correctness is verified on-device. Two components have a pytest suite in their `tests/`, started with `tests/run.sh`: `emu68-genet-driver-netdev` and `emu68-vchiq-driver`. They build on the common harness in `emu68-common/testing/` (its `README.md`), which they take from the install tree: build the stack before running one, and put shared test code there, not in a component.
+- No automated tests at this level; correctness is verified on-device. Three components have a pytest suite in their `tests/`, started with `tests/run.sh`: `emu68-genet-driver-netdev`, `emu68-pcie-library` (host tests alone) and `emu68-vchiq-driver`. They build on the common harness in `emu68-common/testing/` (its `README.md`), which they take from the install tree: build the stack before running one, and put shared test code there, not in a component.

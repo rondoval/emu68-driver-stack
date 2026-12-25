@@ -8,7 +8,7 @@ has its own README and release notes; this guide covers the stack as a whole.
 |---|---|
 | `emu68-common` | Support library, and the `emu68check` probe the installer runs |
 | `emu68-gic400-library` | `gic400.library` |
-| `emu68-pcie-library` | `bcmpcie.library`, `openpci.library`, `lspci` |
+| `emu68-pcie-library` | `pcie.library`, its host-bridge modules (`bcm2711-pcie.hostbridge`, `bcm2712-pcie.hostbridge`), the `bcmpcie.library` and `openpci.library` forwarders, `lspci` |
 | `emu68-xhci-driver-context` | `xhci.device` 6.x, for Neptune |
 | `emu68-xhci-driver-legacy` | `xhci-legacy.device` 5.x, for classic Poseidon 4.x; also runs on Neptune |
 | `emu68-genet-driver-netdev` | `genet.device`, for any stack (netdev and SANA-II), and `genet-stats` |
@@ -104,7 +104,7 @@ GCC takes the last `-m<cpu>`, so a hardcoded one silently overrides `M68K_CPU`.
 
 | Backend | Output |
 |---|---|
-| `pistorm` | The Emu68 debug console, through the magic address `0xdeadbeef` |
+| `pistorm` | The Emu68 debug console, through its debug port, whose address the device tree gives (`debug-port` in `/emu68/diag`) |
 | `serial` | Exec's `RawPutChar`, the `kprintf` path: the Amiga serial port, or whatever redirects it (Sashimi) |
 | `off` | Nothing, whatever the tiers say |
 
@@ -139,7 +139,7 @@ section, unless a module is declared never to go there.
 
 | Path | Contents |
 |---|---|
-| `install/LIBS/` | `gic400.library`, `bcmpcie.library`, `openpci.library`, `bsdsocket.library` |
+| `install/LIBS/` | `gic400.library`, `pcie.library`, `*-pcie.hostbridge`, `bcmpcie.library`, `openpci.library`, `bsdsocket.library` |
 | `install/DEVS/` | `nvme.device`, `vchiq.device`, `AHI/videocore.audio`, `AudioModes/VIDEOCORE` |
 | `install/DEVS/USBHardware/` | `xhci.device` (6.x), `xhci-legacy.device` (5.x) |
 | `install/DEVS/Networks/` | `genet.device` |
@@ -167,7 +167,9 @@ a release has four archives. The suffix runs against the default: a plain local 
 makes a `-rangeops` archive, while the unsuffixed published one is the standard build
 and keeps its historical name.
 
-The extensions are in Emu68's `1_1_wip` but in no official release: 1.1.0-beta.1 lacksnoe 
+The extensions are in Emu68's `1_1_wip` but in no official release: 1.1.0-beta.1 lacks
+them, so the `-rangeops` archives need an Emu68 built from `1_1_wip` or
+[the custom build](https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops).
 
 The DMA paths assume this cache work is cheap. Without the extensions that fails, and
 the netdev driver with lwip-amiga ends up slower than the SANA-II driver, which is why
