@@ -4,6 +4,12 @@ Changes since 2.4.2.
 
 ## Before you upgrade
 
+- **You need Emu68 1.1.0-beta.1 or newer.** Every driver uses `gic400.library`, which Emu68
+  carries itself since that version, so this release no longer installs one. On an older Emu68
+  the Installer says so and stops, and your present drivers keep working. The custom build with
+  the dcache extensions is new enough.
+- **The Installer offers to delete `LIBS:gic400.library`** from an earlier release. Emu68 never
+  opens that file when it has its own. Keep it if the same disk also starts with an older Emu68.
 - **`bcmpcie.library` is now `pcie.library`** (3.0), **and each kind of Pi has a module of its
   own beside it** in `LIBS:`: `bcm2711-pcie.hostbridge` for the Pi 4, Pi 400 and CM4,
   `bcm2712-pcie.hostbridge` for the Pi 5. The Installer puts them in place. A `bcmpcie.library`
@@ -32,9 +38,8 @@ Changes since 2.4.2.
 
 ## Storage
 
-- **A drive whose interrupt cannot be attached still works** (`nvme.device` 1.11), for example
-  when `gic400.library` is missing; the driver used to give up on it. It is then much slower:
-  if a drive is unusually slow, check that `gic400.library` is installed.
+- **A drive whose interrupt cannot be attached still works** (`nvme.device` 1.11); the driver
+  used to give up on it. It is then much slower.
 - **A partition whose RDB entry has no usable geometry is no longer mounted** (`nvme.device`
   1.11). Only a damaged or hand-made RDB has one, and such a partition could start over the RDB
   itself. If a partition is missing, check it in HDToolBox.
@@ -63,7 +68,6 @@ Changes since 2.4.2.
 | Component | Version | Detailed notes |
 |---|---|---|
 | `emu68-common` (support library) | **3.0.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-common/blob/v3.0.0/RELEASE-NOTES.md) |
-| `gic400.library` | **1.12** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-gic400-library/blob/v1.12/RELEASE-NOTES.md) |
 | `pcie.library`, with `bcm2711-pcie.hostbridge` and `bcm2712-pcie.hostbridge` | **3.0** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-pcie-library/blob/v3.0/RELEASE-NOTES.md) |
 | `bcmpcie.library` (forwarder) | **3.0** | bundled with `pcie.library` |
 | `openpci.library` (forwarder) | **45.14** | bundled with `pcie.library` |

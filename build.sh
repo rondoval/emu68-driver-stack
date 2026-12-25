@@ -126,6 +126,8 @@ TREES=(
     "Tools|SYS:Tools/"
     "ENVARC|ENVARC:"
 )
+# Built, but neither shipped nor uploaded: Emu68 carries its own gic400.library.
+SKIP="LIBS/gic400.library"
 
 # --- helpers -----------------------------------------------------------------
 ae() { "$AE" "$@"; }                       # AE.exe always exits 0 — parse its output, not $?
@@ -182,6 +184,7 @@ deploy_tree() {                            # deploy_tree <src-under-install> <am
     local f rel
     for f in "${files[@]}"; do
         rel="${f#"$root"/}"
+        [[ "$1/$rel" == "$SKIP" ]] && continue
         (( DRY )) || ensure_parents "$amiga" "$rel"
         copy_one "$f" "${amiga}${rel}" "$1/$rel"
     done

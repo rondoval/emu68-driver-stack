@@ -135,6 +135,10 @@ The reasons are in `emu68-common/cmake/` (`Emu68CommonModuleLayout.cmake`, `Emu6
 - A query that must run in Pretend mode needs `(safe)`, or it returns 0 there.
 - The Installer language has no greyed-out choice: an empty string in a `choices` list hides that
   choice (Installer 42.6 and later), and that is the only way to take one away.
+- `gic400.library` is built but never packaged, installed or uploaded: Emu68 carries it since
+  1.1.0-beta.1, the oldest Emu68 the Installer accepts. The `/emu68` node's `version` is 1.1.0
+  for the alphas too, and the custom range-ops build calls itself 1.1.0-alpha.2 although it
+  carries the library, so the script asks both `emu68check VERSION` and `emu68check GIC400`.
 - `emu68check`'s file queries look for a string only our build of that file carries; the string's first character must not recur in it.
 
 ## Validation

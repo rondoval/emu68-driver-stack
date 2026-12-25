@@ -130,7 +130,7 @@
 ; Welcome - names the archive, so a wrong download shows on the first screen:
 ; the cache-op flavour, and the debug sink unless the build is silent.
 ; ---------------------------------------------------------------------------
-(set #welcome-archive "Archive: standard (any Emu68 from 1.1 alpha.1)\n")
+(set #welcome-archive "Archive: standard (Emu68 1.1.0-beta.1 or newer)\n")
 (if #rangeops-build
     (set #welcome-archive "Archive: -rangeops (needs the dcache extensions)\n")
 )
@@ -154,6 +154,52 @@
         #welcome-next
     )
     (all)
+)
+
+; ---------------------------------------------------------------------------
+; The oldest Emu68 these drivers run on is 1.1.0-beta.1.  They need
+; gic400.library, which every Emu68 from then on carries in its own ROM and which
+; is not part of this archive.  On an older one stop before anything is touched:
+; the drivers installed there need the gic400.library that is in LIBS:.
+;
+; C/emu68check VERSION compares the version, GIC400 tells whether the running
+; gic400.library is Emu68's own: RC 0 yes, 5 no, 10 not under Emu68.  An Emu68
+; that carries the library is new enough whatever it calls itself: the custom
+; build with the dcache extensions says 1.1.0-alpha.2.  RC 10 (a disk prepared on
+; another machine) and any other RC go on.
+; ---------------------------------------------------------------------------
+(set #version-rc (run "C/emu68check VERSION" (safe)))
+(set #gic400-rc (run "C/emu68check GIC400" (safe)))
+(if (AND (= #version-rc 5) (<> #gic400-rc 0))
+    (
+        (set #old-need
+            (cat
+                "They need Emu68 1.1.0-beta.1 or newer, which\n"
+                "brings gic400.library with it:\n"
+                "github.com/michalsc/Emu68/releases\n\n"
+            )
+        )
+        (if #rangeops-build
+            (set #old-need
+                (cat
+                    "This archive needs one newer than 1.1.0-beta.1\n"
+                    "or the custom build named in the ReadMe, the\n"
+                    "standard archive 1.1.0-beta.1 or newer.\n\n"
+                )
+            )
+        )
+        (message
+            (cat
+                "Your Emu68 is too old for these drivers.\n\n"
+                #old-need
+                "Nothing has been changed, and your present\n"
+                "drivers keep working.  Install the newer Emu68,\n"
+                "then run this installer again."
+            )
+            (all)
+        )
+        (exit (quiet))
+    )
 )
 
 ; ---------------------------------------------------------------------------
@@ -446,11 +492,11 @@
 ; Other components - asked after USB and the network, the parts most installs
 ; are for.  Tools have no boxes: each comes with the component it serves.
 ;
-; gic400.library and pcie.library can be installed on their own (for other
-; PCIe software), but any selected driver pulls in the libraries it needs
-; automatically - you can never end up with a driver whose library is missing.
-; So only an EXPERT sees their boxes, unticked; below that the choice string is
-; empty, which hides the box and keeps the bit numbering.
+; pcie.library can be installed on its own (for other PCIe software), but any
+; selected driver pulls in the libraries it needs automatically - you can never
+; end up with a driver whose library is missing.  So only an EXPERT sees its box,
+; unticked; below that the choice string is empty, which hides the box and keeps
+; the bit numbering.
 ;
 ; openpci.library is the openpci API over pcie.library, for programs such as
 ; identify.library that list PCI devices through it.  C/emu68check OPENPCI tells
@@ -461,9 +507,9 @@
 ; ---------------------------------------------------------------------------
 
 ; Bit layout of the selection mask:
-;   0 gic400.library  1 pcie.library  2 openpci.library  3 nvme
-;   4 vchiq.device  5 videocore.audio
-; Default 8 = bit 3 (nvme), plus bit 2 (openpci) unless another openpci.library
+;   0 pcie.library  1 openpci.library  2 nvme  3 vchiq.device
+;   4 videocore.audio
+; Default 4 = bit 2 (nvme), plus bit 1 (openpci) unless another openpci.library
 ; is installed; libraries derived as needed.  vchiq.device (the VideoCore link,
 ; with VCHIQInfo to check it) is experimental: off.  videocore.audio (an AHI
 ; driver) brings vchiq.device along; off.  Each starts ticked once installed, so
@@ -472,23 +518,21 @@
 ; vchiq.device from here.  An installed copy of them is left alone.
 (set #openpci-rc (run "C/emu68check OPENPCI" (safe)))
 (set #openpci-other (AND (<> #openpci-rc 0) (<> #openpci-rc 10)))
-(set #features-default 8)
-(if (NOT #openpci-other) (set #features-default 12))
-(if (exists "DEVS:vchiq.device" (noreq)) (set #features-default (+ #features-default 16)))
-(if (exists "DEVS:AHI/videocore.audio" (noreq)) (set #features-default (+ #features-default 32)))
-(set #choice-gic400 "")
+(set #features-default 4)
+(if (NOT #openpci-other) (set #features-default 6))
+(if (exists "DEVS:vchiq.device" (noreq)) (set #features-default (+ #features-default 8)))
+(if (exists "DEVS:AHI/videocore.audio" (noreq)) (set #features-default (+ #features-default 16)))
 (set #choice-pcie "")
 (set #help-libs "")
 (if (= @user-level 2)
     (
-        (set #choice-gic400 "gic400.library  (interrupt controller)")
         (set #choice-pcie "pcie.library (PCIe bus)")
         (set #help-libs
             (cat
-                "gic400.library and pcie.library are needed\n"
-                "by the drivers and are installed automatically\n"
-                "with them - tick a library only if you want it\n"
-                "on its own, with no driver.\n\n"
+                "pcie.library is needed by the USB and NVMe\n"
+                "drivers and is installed automatically with\n"
+                "them - tick it only if you want it on its own,\n"
+                "with no driver.\n\n"
             )
         )
     )
@@ -523,11 +567,10 @@
                 @askoptions-help
             )
             (choices
-                #choice-gic400
                 #choice-pcie
                 "openpci.library (for identify.library)"
                 "nvme.device     (NVMe storage)"
-                "vchiq.device    (VideoCore link, experimental)"
+                "vchiq.device    (VideoCore link)"
                 "videocore.audio (sound, experimental)"
             )
             (default #features-default)
@@ -535,12 +578,11 @@
     )
 )
 
-(set #sel-gic400      (IN #features 0))
-(set #sel-pcie     (IN #features 1))
-(set #install-openpci (IN #features 2))
-(set #install-nvme    (IN #features 3))
-(set #install-vchiq   (IN #features 4))
-(set #install-ahi     (IN #features 5))
+(set #sel-pcie        (IN #features 0))
+(set #install-openpci (IN #features 1))
+(set #install-nvme    (IN #features 2))
+(set #install-vchiq   (IN #features 3))
+(set #install-ahi     (IN #features 4))
 (set #install-link (OR #install-vchiq #install-ahi)) ; vchiq.device and VCHIQInfo
 
 ; Another openpci.library is replaced only when the user says so.
@@ -606,17 +648,10 @@
     )
 )
 
-; gic400 is needed by every DRIVER, so install it like any other library in the
-; stack whenever one is selected.  P_copyver still asks before replacing a newer
-; LIBS: copy.  Note the LIBS: copy goes unused on a machine whose Emu68 supplies
-; gic400.library from its ROM board (that copy is already in exec's library
-; list, so OpenLibrary never reaches LIBS:) - the closing message says so.  The
-; bundled stack on its own does not need it.
-(set #install-gic400 (OR #need-pcie (OR #install-genet (OR #install-link #sel-gic400))))
-
 ; The stack can be installed with no genet at all (an Ethernet SANA-II card is
 ; reason enough), so it counts as a component in its own right.
-(set #any-component (OR #install-gic400 #install-stack))
+(set #any-component
+    (OR #need-pcie (OR #install-genet (OR #install-link #install-stack))))
 
 ; Nothing selected at all - nothing to do.
 (if (NOT #any-component)
@@ -634,12 +669,42 @@
 )
 
 ; ---------------------------------------------------------------------------
+; gic400.library was installed to LIBS: up to 2.4.  Where Emu68 carries its own
+; (#gic400-rc, above), that one is in memory from boot on and the copy in LIBS:
+; is never opened, so offer to delete it.  A NOVICE is not asked and keeps it: it
+; does no harm.
+; ---------------------------------------------------------------------------
+(set #delete-gic400 0)
+(if (AND (> @user-level 0)
+         (AND (= #gic400-rc 0) (exists "LIBS:gic400.library" (noreq))))
+    (set #delete-gic400
+        (askbool
+            (prompt
+                "Your Emu68 has its own gic400.library, so the\n"
+                "copy in LIBS: is never used, and this release\n"
+                "no longer installs one.\n\n"
+                "Delete LIBS:gic400.library?"
+            )
+            (help
+                "The library is in memory before AmigaOS looks\n"
+                "in LIBS:, so deleting the file changes nothing.\n\n"
+                "Keep it if this disk also starts with an Emu68\n"
+                "older than 1.1.0-beta.1: the drivers there need\n"
+                "the file.\n\n"
+                @askbool-help
+            )
+            (choices "Delete" "Keep")
+            (default 1)
+        )
+    )
+)
+
+; ---------------------------------------------------------------------------
 ; Disk-space check (safety net - the binaries are small).
 ; ---------------------------------------------------------------------------
 (set #need-libs 0)
 (set #need-devs 0)
 (set #need-c 0)
-(if #install-gic400  (set #need-libs (+ #need-libs (getsize "LIBS/gic400.library"))))
 (if #need-pcie
     (set #need-libs (+ #need-libs (+ (getsize "LIBS/pcie.library")
                                      (+ (getsize "LIBS/bcm2711-pcie.hostbridge")
@@ -716,7 +781,7 @@
 ; ---------------------------------------------------------------------------
 ; Summary - the last screen before anything is copied, at every user level: a
 ; NOVICE sees what the defaults chose, the others also the libraries their
-; choices pulled in.  One line per topic, at most seven, so the screen stays
+; choices pulled in.  One line per topic, at most eight, so the screen stays
 ; within its ten lines.  Proceed copies; Abort leaves the system as it was.
 ; ---------------------------------------------------------------------------
 (set #sum "Ready to install (Proceed starts copying):\n\n")
@@ -742,10 +807,9 @@
     )
 )
 (if #install-nvme (set #sum (cat #sum "* NVMe: nvme.device, nvmeinfo, nvmeadm\n")))
-(if #install-gic400
+(if #need-pcie
     (
-        (set #sum-libs "gic400")
-        (if #need-pcie (set #sum-libs (cat #sum-libs ", pcie")))
+        (set #sum-libs "pcie")
         (if #install-openpci (set #sum-libs (cat #sum-libs ", openpci")))
         (set #sum (cat #sum "* Libraries: " #sum-libs "\n"))
     )
@@ -758,6 +822,7 @@
         (set #sum (cat #sum "* VideoCore: " #sum-video "\n"))
     )
 )
+(if #delete-gic400 (set #sum (cat #sum "* Delete: LIBS:gic400.library\n")))
 (message #sum (all))
 
 ; ---------------------------------------------------------------------------
@@ -771,8 +836,8 @@
 (set #bundled-pcie 0)
 
 ; Libraries -> LIBS:
-(if #install-gic400  (P_copyver "LIBS/gic400.library"  "LIBS:" "gic400.library"))
-;
+(if #delete-gic400 (delete "LIBS:gic400.library" (optional "force" "nofail")))
+
 ; pcie.library drives the bus through a host-bridge module, one per kind of Pi,
 ; which it opens by the name the Pi's device tree gives its PCIe bridge:
 ; bcm2711-pcie.hostbridge on a Pi 4 or CM4, bcm2712-pcie.hostbridge on a Pi 5.
@@ -961,14 +1026,13 @@
 ; Done
 ; ---------------------------------------------------------------------------
 ; One headline, then at most one two-line note per topic that was installed,
-; then the ReadMe pointer.  The worst case (USB + network + VideoCore or gic400) is
+; then the ReadMe pointer.  The worst case (USB + network + VideoCore) is
 ; ten rendered lines - the whole budget.  Any note added here must displace
 ; another one.
 ;
-; That holds because at most ONE usb note, ONE net note and ONE of the VideoCore
-; and gic400 notes can fire.  The usb notes and the last group are if/else chains
-; (the VideoCore parts install gic400 too, so theirs displace its note); the two
-; net notes are not exclusive: genet.device installs with or without the
+; That holds because at most ONE usb note, ONE net note and ONE VideoCore note can
+; fire.  The usb notes and the VideoCore ones are if/else chains; the two net
+; notes are not exclusive: genet.device installs with or without the
 ; bundled stack, so the driver note is explicitly suppressed when the stack note
 ; already covers the machine.  Do not drop that condition.
 (set #done-msg "Installation complete - reboot to activate.\n\n")
@@ -1051,14 +1115,6 @@
             (cat #done-msg
                 "* sound: dtoverlay=cma in config.txt, then pick\n"
                 "  a VideoCore mode in the AHI prefs - see ReadMe\n"
-            )
-        )
-        (if #install-gic400
-            (set #done-msg
-                (cat #done-msg
-                    "* LIBS:gic400.library goes unused if Emu68\n"
-                    "  supplies its own copy - harmless\n"
-                )
             )
         )
     )

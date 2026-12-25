@@ -47,14 +47,16 @@ as an experiment, the link to the Pi's VideoCore and sound through it.
   jack, and `VCHIQInfo` checks the link. The installer leaves these unticked. The
   video libraries on the same link (`videocodec.library` with H.264 and H.265,
   `vcjpeg.datatype`, `VCGrab`) come with [Kinora](https://github.com/rondoval/kinora).
-- **Supporting libraries** — `gic400.library` and `pcie.library` (with a host-bridge module for each kind of Pi), which the
-  drivers need and the installer brings along, with the `lspci` tool, and
-  `openpci.library` for programs such as `identify.library`.
+- **Supporting libraries** — `pcie.library` (with a host-bridge module for each kind of Pi),
+  which the USB and NVMe drivers need and the installer brings along, with the `lspci` tool,
+  and `openpci.library` for programs such as `identify.library`. The `gic400.library` that
+  every driver uses comes with Emu68.
 
 ## Requirements
 
 - A Raspberry Pi 4 or CM4 running [Emu68](https://github.com/michalsc/Emu68)
-  **1.1 alpha.1 or newer**. On a Raspberry Pi 5, with an Emu68 made for it, `xhci.device` and
+  **1.1.0-beta.1 or newer**, or the custom build named below; the installer stops on an
+  older one. On a Raspberry Pi 5, with an Emu68 made for it, `xhci.device` and
   `nvme.device` work; the Ethernet and VideoCore drivers here are for the Pi 4 and CM4
 - AmigaOS 3.x
 - For USB: a USB stack, Neptune or classic Poseidon 4.x (not included — see
@@ -95,8 +97,8 @@ bundled stack drives SANA-II hardware too.
 
 | Your Emu68 | Your USB stack | Download | TCP/IP | USB |
 |---|---|---|---|---|
-| Official release, 1.1 alpha.1 to 1.1.0-beta.1 | classic Poseidon 4.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci-legacy.device` **5.x** |
-| Official release, 1.1 alpha.1 to 1.1.0-beta.1 | Neptune 6.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci.device` **6.x** |
+| Official release 1.1.0-beta.1 | classic Poseidon 4.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci-legacy.device` **5.x** |
+| Official release 1.1.0-beta.1 | Neptune 6.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci.device` **6.x** |
 | Newer, or a custom build with the dcache extensions | classic Poseidon 4.x | `emu68-drivers-<ver>-rangeops.lha` | bundled lwip-amiga | `xhci-legacy.device` **5.x** |
 | Newer, or a custom build with the dcache extensions | Neptune 6.x | `emu68-drivers-<ver>-rangeops.lha` | bundled lwip-amiga | `xhci.device` **6.x** |
 

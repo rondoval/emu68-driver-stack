@@ -7,7 +7,7 @@ has its own README and release notes; this guide covers the stack as a whole.
 | Component | Ships as |
 |---|---|
 | `emu68-common` | Support library, and the `emu68check` probe the installer runs |
-| `emu68-gic400-library` | `gic400.library` |
+| `emu68-gic400-library` | `gic400.library`, built for Emu68, which carries it in its ROM; the archive has only its headers, autodoc and FD file |
 | `emu68-pcie-library` | `pcie.library`, its host-bridge modules (`bcm2711-pcie.hostbridge`, `bcm2712-pcie.hostbridge`), the `bcmpcie.library` and `openpci.library` forwarders, `lspci` |
 | `emu68-xhci-driver-context` | `xhci.device` 6.x, for Neptune |
 | `emu68-xhci-driver-legacy` | `xhci-legacy.device` 5.x, for classic Poseidon 4.x; also runs on Neptune |
@@ -139,7 +139,7 @@ section, unless a module is declared never to go there.
 
 | Path | Contents |
 |---|---|
-| `install/LIBS/` | `gic400.library`, `pcie.library`, `*-pcie.hostbridge`, `bcmpcie.library`, `openpci.library`, `bsdsocket.library` |
+| `install/LIBS/` | `gic400.library` (neither packaged nor uploaded), `pcie.library`, `*-pcie.hostbridge`, `bcmpcie.library`, `openpci.library`, `bsdsocket.library` |
 | `install/DEVS/` | `nvme.device`, `vchiq.device`, `AHI/videocore.audio`, `AudioModes/VIDEOCORE` |
 | `install/DEVS/USBHardware/` | `xhci.device` (6.x), `xhci-legacy.device` (5.x) |
 | `install/DEVS/Networks/` | `genet.device` |
@@ -152,6 +152,11 @@ section, unless a module is declared never to go there.
 The xhci lines have their own names and can sit side by side. `emu68check` is run
 from the archive and never copied to `C:`.
 
+The oldest Emu68 the stack supports is 1.1.0-beta.1, the first official one with its own
+`gic400.library`. The Installer stops on an older one that does not carry the library
+(`emu68check VERSION` and `GIC400`). Both are asked, as the custom build with the dcache
+extensions carries it but calls itself 1.1.0-alpha.2.
+
 ## The dcache extensions
 
 Keeping the cache right around DMA is what the drivers do most, and there are two ways
@@ -159,7 +164,7 @@ to do it. That is why a release has two kinds of archive:
 
 | Archive | `EMU68_FORCE_LVO_CACHE_OPS` | How | Runs on |
 |---|---|---|---|
-| `emu68-drivers-<ver>.lha` | `ON` | Calls exec's `CachePreDMA` and `CachePostDMA` | Any Emu68 from 1.1 alpha.1 on |
+| `emu68-drivers-<ver>.lha` | `ON` | Calls exec's `CachePreDMA` and `CachePostDMA` | Any Emu68 from 1.1.0-beta.1 on |
 | `emu68-drivers-<ver>-rangeops.lha` | `OFF` | `cache_ops.h` emits a private LINE-F opcode inline | An Emu68 with the dcache extensions |
 
 Each also comes with `EMU68_DEBUG_BACKEND=serial`, which adds `-serial` to its name, so
@@ -211,7 +216,8 @@ Two components have a pytest suite of their own, each started with its
 - `emu68-genet-driver-netdev`: a host tier (the driver's own sources under vamos,
   code gates) and hardware tiers; its `tests/README.md`.
 - `emu68-vchiq-driver`: an on-device suite of `vchiq.device` and `videocore.audio`,
-  described in its developer guide. The video libraries' suites went with them
+  described in its developer guide, and a host tier (the device's own sources under
+  vamos, code gates). The video libraries' suites went with them
   to `videocodec-library` and `rpivid-codec`, and run in Kinora's tree.
 
 The suites share one test harness, in `emu68-common/testing/` (its `README.md`):

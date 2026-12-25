@@ -79,7 +79,7 @@ set(EMU68_DEBUG_COMPONENTS
 # Force cache_ops.h's cache_pre_dma()/cache_post_dma() through the exec LVO
 # instead of the emu68 inline LINE-F fast path (see emu68-common/include/cache_ops.h).
 # Both settings are shipped release flavors: ON builds the standard archives that
-# run on any Emu68 from 1.1 alpha.1 on; OFF (the default) builds the "-rangeops" archives,
+# run on any Emu68 from 1.1.0-beta.1 on; OFF (the default) builds the "-rangeops" archives,
 # whose drivers need the dcache extensions (the dcache-range-ops capability); on other
 # firmware their xhci/genet/nvme drivers refuse to load at boot.
 option(EMU68_FORCE_LVO_CACHE_OPS
@@ -400,8 +400,8 @@ endif()
 if(EMU68_FORCE_LVO_CACHE_OPS)
     set(RANGEOPS_BUILD 0)
     set(CACHE_OPS_DESCRIPTION
-        "Standard build - runs on any Emu68 from 1.1 alpha.1 on, but is much\n  slower on an Emu68 without the dcache extensions (see below).")
-    set(CACHE_OPS_FIRMWARE_REQ "Emu68 1.1 alpha.1 or newer\n    https://github.com/michalsc/Emu68")
+        "Standard build - runs on any Emu68 from 1.1.0-beta.1 on, but is much\n  slower on an Emu68 without the dcache extensions (see below).")
+    set(CACHE_OPS_FIRMWARE_REQ "Emu68 1.1.0-beta.1 or newer\n    https://github.com/michalsc/Emu68")
 else()
     set(RANGEOPS_BUILD 1)
     set(CACHE_OPS_DESCRIPTION
@@ -478,7 +478,6 @@ configure_file(
 file(WRITE "${CMAKE_BINARY_DIR}/installer/VERSIONS.txt"
 "emu68 Driver Stack ${PACKAGE_VERSION} - component versions:
 
-  gic400.library         ${GIC400_VERSION}
   pcie.library           ${PCIE_VERSION}
   xhci.device            ${XHCI_VERSION}
   xhci-legacy.device     ${XHCI_LEGACY_VERSION}
@@ -505,7 +504,7 @@ Which one to take:
   with dcache      Poseidon 4.x  <ver>-rangeops.lha  xhci-legacy.device 5.x
   with dcache      Neptune 6.x   <ver>-rangeops.lha  xhci.device 6.x
 
-'without dcache' = official Emu68 releases, 1.1 alpha.1 to 1.1.0-beta.1.
+'without dcache' = the official Emu68 release 1.1.0-beta.1; older ones are too old.
 'with dcache' = an Emu68 newer than 1.1.0-beta.1, or a custom build.
 
 Every archive works with any TCP/IP stack: genet.device serves the bundled
@@ -513,12 +512,14 @@ bsdsocket.library through its netdev interface, and Roadshow, AmiTCP or Miami
 through SANA-II. The bundled stack carries one interface at a time besides
 loopback.
 
-The standard archives run on any Emu68 from 1.1 alpha.1 on.  The -rangeops
+The standard archives run on any Emu68 from 1.1.0-beta.1 on.  The -rangeops
 archives hold the same drivers built to use the dcache extensions and are
 considerably faster, but official releases up to 1.1.0-beta.1 lack those
 extensions, so they need a newer Emu68 or a custom build:
 
   https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops
+
+gic400.library is no longer among them: Emu68 carries it since 1.1.0-beta.1.
 
 On any other firmware the -rangeops xhci/genet/nvme drivers refuse to load
 rather than crash, so use the standard archives there.
@@ -550,7 +551,7 @@ foreach(_entry IN LISTS EMU68_DOC_COMPONENTS)
     string(APPEND _licenses "\n")
 endforeach()
 string(APPEND _licenses
-"Shipped binaries -> component:\n  gic400.library    -> emu68-gic400-library\n  Developer/Autodocs/gic400.doc, Developer/FD/gic400_lib.fd -> emu68-gic400-library\n  pcie.library      -> emu68-pcie-library\n  bcm2711-pcie.hostbridge, bcm2712-pcie.hostbridge -> emu68-pcie-library\n  bcmpcie.library   -> emu68-pcie-library (forwarder to pcie.library)\n  openpci.library   -> emu68-pcie-library\n  lspci             -> emu68-pcie-library\n  xhci.device          -> emu68-xhci-driver-context\n  xhci-legacy.device   -> emu68-xhci-driver-legacy\n  genet.device      -> emu68-genet-driver-netdev\n  genet-stats       -> emu68-genet-driver-netdev\n  nvme.device       -> emu68-nvme-driver (and its mounter, BSD-2-Clause)\n  nvmeinfo, nvmeadm -> emu68-nvme-driver\n  bsdsocket.library -> lwip-amiga\n  netdev-stats      -> lwip-amiga\n  netinfo           -> lwip-amiga\n  mdns              -> lwip-amiga\n  AddNetInterface, RemoveNetInterface, NetShutdown, arp -> lwip-amiga\n  GetNetStatus, ShowNetStatus -> lwip-amiga\n  ping, traceroute  -> lwip-amiga\n  NetLogViewer      -> lwip-amiga\n  NetSpeed          -> lwip-amiga\n  vchiq.device      -> emu68-vchiq-driver\n  AHI/videocore.audio, AudioModes/VIDEOCORE -> emu68-vchiq-driver\n  VCHIQInfo         -> emu68-vchiq-driver\n  Developer/Tools/VCHIQTest -> emu68-vchiq-driver\n  emu68check        -> emu68-common\n\nemu68-common is the shared support library linked into the above; it also\nships the emu68check capability probe the Install script runs from the\narchive (never copied to C:).\n")
+"Shipped binaries -> component:\n  Developer/Autodocs/gic400.doc, Developer/FD/gic400_lib.fd, and the gic400 headers\n    in Developer/include -> emu68-gic400-library\n  pcie.library      -> emu68-pcie-library\n  bcm2711-pcie.hostbridge, bcm2712-pcie.hostbridge -> emu68-pcie-library\n  bcmpcie.library   -> emu68-pcie-library (forwarder to pcie.library)\n  openpci.library   -> emu68-pcie-library\n  lspci             -> emu68-pcie-library\n  xhci.device          -> emu68-xhci-driver-context\n  xhci-legacy.device   -> emu68-xhci-driver-legacy\n  genet.device      -> emu68-genet-driver-netdev\n  genet-stats       -> emu68-genet-driver-netdev\n  nvme.device       -> emu68-nvme-driver (and its mounter, BSD-2-Clause)\n  nvmeinfo, nvmeadm -> emu68-nvme-driver\n  bsdsocket.library -> lwip-amiga\n  netdev-stats      -> lwip-amiga\n  netinfo           -> lwip-amiga\n  mdns              -> lwip-amiga\n  AddNetInterface, RemoveNetInterface, NetShutdown, arp -> lwip-amiga\n  GetNetStatus, ShowNetStatus -> lwip-amiga\n  ping, traceroute  -> lwip-amiga\n  NetLogViewer      -> lwip-amiga\n  NetSpeed          -> lwip-amiga\n  vchiq.device      -> emu68-vchiq-driver\n  AHI/videocore.audio, AudioModes/VIDEOCORE -> emu68-vchiq-driver\n  VCHIQInfo         -> emu68-vchiq-driver\n  Developer/Tools/VCHIQTest -> emu68-vchiq-driver\n  emu68check        -> emu68-common\n\nemu68-common is the shared support library linked into the above; it also\nships the emu68check capability probe the Install script runs from the\narchive (never copied to C:).\n")
 file(WRITE "${CMAKE_BINARY_DIR}/installer/Licenses" "${_licenses}")
 
 # Per-component documentation copy commands for the package target.  Each component
@@ -595,6 +596,9 @@ add_custom_target(package
     # Copy runtime directories
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/LIBS" "${PACKAGE_STAGE}/LIBS"
+    # gic400.library is built for Emu68, which carries it in its ROM since 1.1.0-beta.1,
+    # the oldest Emu68 the Install script accepts: a copy in LIBS: is never opened there.
+    COMMAND ${CMAKE_COMMAND} -E rm -f "${PACKAGE_STAGE}/LIBS/gic400.library"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/DEVS" "${PACKAGE_STAGE}/DEVS"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
