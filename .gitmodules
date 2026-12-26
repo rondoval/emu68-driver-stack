@@ -4,6 +4,9 @@
 [submodule "components/emu68-gic400-library"]
 	path = components/emu68-gic400-library
 	url = https://github.com/rondoval/emu68-gic400-library.git
+[submodule "components/emu68-interrupt-library"]
+	path = components/emu68-interrupt-library
+	url = https://github.com/rondoval/emu68-interrupt-library.git
 [submodule "components/emu68-pcie-library"]
 	path = components/emu68-pcie-library
 	url = https://github.com/rondoval/emu68-pcie-library.git
