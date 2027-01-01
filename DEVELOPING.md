@@ -89,12 +89,12 @@ EMU68_CONFIGURE_ARGS="-DEMU68_DEBUG_BACKEND=serial" ./scripts/docker-build.sh
 | `EMU68_LTO` | `ON` | Link-time optimization |
 | `EMU68_VCHIQ_TEST_HOOKS` | `OFF` | Test-only commands in `vchiq.device`, for `emu68-vchiq-driver`'s test suite. Never for a release |
 | `M68K_CPU` | `68040` | `68000` `68010` `68020` `68040` `68060` `68080` |
-| `M68K_FPU` | `hard` | `hard` `soft` |
+| `M68K_FPU` | `soft` | `soft` `hard`. With `hard` the commands do not start on a machine without an FPU |
 | `M68K_CRT` | `nix20` | `nix20` `nix13` `clib2` `ixemul` `newlib` |
 | `EMU68_COMMON_SOURCE_DIR`, `EMU68_XHCI_CONTEXT_SOURCE_DIR`, ... | the submodule | Build a component from your own checkout instead. There is one per component (`LWIP_AMIGA_SOURCE_DIR` for the stack); it stays in `build/CMakeCache.txt` until you clear it |
 
-Only 68040 with a hard FPU is built and tested for release. `cmake/toolchain.cmake`
-owns the code-generation flags, so keep `-m68040`, `-mhard-float` and
+Only 68040 with soft float is built and tested for release. `cmake/toolchain.cmake`
+owns the code-generation flags, so keep `-m68040`, `-msoft-float` and
 `-fomit-frame-pointer` out of a component's own options: target options come last, and
 GCC takes the last `-m<cpu>`, so a hardcoded one silently overrides `M68K_CPU`.
 

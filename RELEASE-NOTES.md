@@ -63,6 +63,12 @@ Changes since 2.4.2.
   now closes the link to the VideoCore before it, so the next start resumes the link instead of
   repairing it.
 
+## Commands
+
+- **The network and the other commands work with Emu68's FPU turned off** (`no_fpu`, issue #33).
+  Since 2.3.0, `AddNetInterface` and all other programs in `C:` stopped there with a recoverable
+  alert 0006 8881, so the network did not start.
+
 ## Component versions in this release
 
 | Component | Version | Detailed notes |

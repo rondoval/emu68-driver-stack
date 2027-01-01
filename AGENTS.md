@@ -66,7 +66,7 @@ All components build with `-Wall -Wconversion -Wsign-conversion -Wshadow -Wmissi
 - Size and count arithmetic uses `ULONG`; don't mix `s32` `min()`/`max()` with unsigned operands, use a ternary.
 - Every non-`static` function has a visible prototype at its definition; a function with no parameters is `f(void)`.
 
-`cmake/toolchain.cmake` owns the code-generation flags: never put `-m68040`, `-mhard-float` or `-fomit-frame-pointer` in a component.
+`cmake/toolchain.cmake` owns the code-generation flags: never put `-m68040`, `-msoft-float` or `-fomit-frame-pointer` in a component.
 
 ### Code style
 
