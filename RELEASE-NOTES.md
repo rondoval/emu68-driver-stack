@@ -4,70 +4,54 @@ Changes since 2.4.2.
 
 ## Before you upgrade
 
-- **You need Emu68 1.1.0-beta.1 or newer.** Every driver uses `gic400.library`, which Emu68
-  carries itself since that version, so this release no longer installs one. On an older Emu68
-  the Installer says so and stops, and your present drivers keep working. The custom build with
-  the dcache extensions is new enough.
-- **The Installer offers to delete `LIBS:gic400.library`** from an earlier release. Emu68 never
-  opens that file when it has its own. Keep it if the same disk also starts with an older Emu68.
-- **`bcmpcie.library` is now `pcie.library`** (3.0), **and each kind of Pi has a module of its
-  own beside it** in `LIBS:`: `bcm2711-pcie.hostbridge` for the Pi 4, Pi 400 and CM4,
-  `bcm2712-pcie.hostbridge` for the Pi 5. The Installer puts them in place. A `bcmpcie.library`
-  stays as a forwarder, so drivers built for the old name keep working.
-- **Install the whole release, not single files.** `nvme.device` 1.11, `xhci.device` 6.9 and
-  `xhci-legacy.device` 5.11 need `pcie.library`; with an old `bcmpcie.library` alone they do not
-  start.
-- **No 2.x `bcmpcie.library` may stay on the system.** It sets the PCIe port up a second time as
-  soon as an old program opens it (an old `lspci` is enough), and USB and NVMe then stop until
-  the next reset; a system booted from NVMe loses its system disk. The Installer replaces the one
-  in `LIBS:`; look for copies elsewhere.
-- **A custom Kickstart needs `pcie.library` and the Pi's module** (`bcm2711-pcie.hostbridge` on
-  a CM4 or Pi 4) in place of `bcmpcie.library`. Install this release on the disk before you boot
-  such a Kickstart for the first time: with no `bcmpcie.library` in the ROM, AmigaOS loads a 2.x
-  one left in `LIBS:`, with the effect above.
+- **You need Emu68 26.0 or newer,** on every Raspberry Pi. On an older one the Installer stops, and
+  your present drivers keep working.
+- **There is one archive to take now,** `emu68-drivers-3.0.0.lha`. It replaces the standard and the
+  `-rangeops` archive, and is as fast. The `-serial` archive is only for finding faults.
+- **Install the whole release, not single files.** The USB and NVMe drivers need the new
+  `pcie.library`, which was called `bcmpcie.library` before.
+- **If you have copies of `bcmpcie.library` outside `LIBS:`, delete them.** The Installer replaces
+  the one in `LIBS:`. An old copy stops USB and NVMe when a program opens it.
+- **Do you start the Amiga with a custom Kickstart that has `bcmpcie.library` in it?** Install this
+  release on the disk first. Then build the Kickstart with `pcie.library` and
+  `bcm2711-pcie.hostbridge` in its place.
+- **The Installer offers to delete `LIBS:gic400.library`.** Emu68 has its own. Keep the file only if
+  the same disk also starts with an Emu68 older than 1.1.0-beta.1.
 
 ## Raspberry Pi 5
 
-- **The USB ports work** (`xhci.device` 6.9, with Neptune), at USB 3.0 speed in the blue ones,
-  with an Emu68 for the Pi 5 that hands them over to AmigaOS. Add **both unit 0 and unit 1** of
-  `xhci.device` in Neptune USB: each has one USB 3.0 and one USB 2.0 port.
-- **The external PCIe connector works** (`pcie.library` 3.0), with an Emu68 for the Pi 5 that
-  hands the port over to AmigaOS. An NVMe drive on it is found after every power-on, and the
-  bootloader's boot order does not have to name NVMe. With nothing connected `lspci` shows the
-  port alone.
-
-## Storage
-
-- **A drive whose interrupt cannot be attached still works** (`nvme.device` 1.11); the driver
-  used to give up on it. It is then much slower.
-- **A partition whose RDB entry has no usable geometry is no longer mounted** (`nvme.device`
-  1.11). Only a damaged or hand-made RDB has one, and such a partition could start over the RDB
-  itself. If a partition is missing, check it in HDToolBox.
+- **The USB ports work,** at USB 3.0 speed in the blue ones. Add **both unit 0 and unit 1** of the
+  driver in your USB stack.
+- **NVMe drives work** on the external PCIe connector.
+- The Ethernet port and the VideoCore parts of this release do not work on a Pi 5.
 
 ## USB
 
-- **Pulling a keyboard or mouse out of a USB hub no longer stops every other USB device**
-  (`xhci.device` 6.9, `xhci-legacy.device` 5.11). It happened now and then when the device was
-  in use, and lasted until the Amiga was restarted. The other devices may now pause for a second
-  or so.
-- **USB goes on sooner after a command times out** (`xhci.device` 6.9, `xhci-legacy.device`
-  5.11): it could stand still for another 5 seconds. With `xhci-legacy.device`, a device that did
-  not answer when it was plugged in could also make the next attempts fail.
-- **Keyboards, mice, serial adapters and other slow devices on a hub recover better from an
-  error** (`xhci-legacy.device` 5.11).
+- **Unplugging a keyboard or mouse from a USB hub no longer stops every other USB device.** They may
+  pause for a second or so.
+- **USB recovers better after an error,** and fast USB 3.0 drives (UAS) after a bad connection.
+- **`xhci-legacy.device` has many more fixes:** devices that stopped working, hanging recordings and
+  lost memory.
+- **The USB-A ports of a Pi 4B are shut down properly before the Amiga restarts.** Contributed by
+  MBeijer.
 
-## VideoCore
+## Network
 
-- **Ready for Ctrl-Amiga-Amiga on a USB keyboard** (`vchiq.device` 0.9) with Neptune 6.6, whose
-  keyboard class runs every reset handler. That reset restarts only the 68k, and `vchiq.device`
-  now closes the link to the VideoCore before it, so the next start resumes the link instead of
-  repairing it.
+- **Uploads no longer stop for a second or more when a few packets are lost.** Contributed by
+  flype44.
+- **Programs no longer crash at random right after they start to use the network.** Found by
+  Sdursun.
+- **A program that stops reading no longer takes the network from the others.**
+- **Downloads take less memory, and receiving takes less CPU time.**
+- **The network commands work with Emu68's FPU turned off** (`no_fpu`). Since 2.3.0 the network did
+  not start there.
 
-## Commands
+## Storage
 
-- **The network and the other commands work with Emu68's FPU turned off** (`no_fpu`, issue #33).
-  Since 2.3.0, `AddNetInterface` and all other programs in `C:` stopped there with a recoverable
-  alert 0006 8881, so the network did not start.
+- **An NVMe drive still works when its interrupt cannot be used,** but much slower.
+- **A partition with unusable geometry is no longer mounted.** It could overwrite the drive's
+  partition table. Only a damaged or hand-made table has one. If a partition is missing, check it in
+  HDToolBox.
 
 ## Component versions in this release
 
@@ -81,7 +65,7 @@ Changes since 2.4.2.
 | `xhci-legacy.device` (5.x) | **5.11** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-xhci-driver/blob/v5.11/RELEASE-NOTES.md) |
 | `genet.device` (netdev and SANA-II) | **5.2** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-genet-driver/blob/v5.2/RELEASE-NOTES.md) |
 | `nvme.device` | **1.11** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-nvme-driver/blob/v1.11/RELEASE-NOTES.md) |
-| lwip-amiga (TCP/IP stack) | 1.9, ships `bsdsocket.library` 4.109 | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.9/RELEASE-NOTES.md) |
+| lwip-amiga (TCP/IP stack) | **1.10**, ships `bsdsocket.library` **4.110** | [RELEASE-NOTES.md](https://github.com/rondoval/lwip-amiga/blob/v1.10/RELEASE-NOTES.md) |
 | VideoCore: `vchiq.device`, `videocore.audio` | **0.9** | [RELEASE-NOTES.md](https://github.com/rondoval/emu68-vchiq-driver/blob/v0.9/RELEASE-NOTES.md) |
 
 New versions are in bold.

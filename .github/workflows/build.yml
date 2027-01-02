@@ -14,13 +14,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        backend: ["off", "serial"]
-        flavor: ["lvo", "rangeops"]
         include:
-          - flavor: lvo
-            force_lvo: "ON"
-          - flavor: rangeops
-            force_lvo: "OFF"
+          - name: "off"
+            args: "-DEMU68_DEBUG_BACKEND=off"
+          - name: "serial"
+            args: "-DEMU68_DEBUG_BACKEND=serial"
+          # the drivers with Emu68's inline cache opcodes, which no release has: built so that they
+          # go on building
+          - name: "rangeops"
+            args: "-DEMU68_DEBUG_BACKEND=off -DEMU68_FORCE_LVO_CACHE_OPS=OFF"
 
     steps:
       - name: Checkout (with submodules)
@@ -28,20 +30,21 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build ${{ matrix.flavor }} / ${{ matrix.backend }} (in toolchain container)
+      - name: Build ${{ matrix.name }} (in toolchain container)
         run: ./scripts/docker-build.sh
         env:
-          EMU68_BUILD_DIR: build-${{ matrix.flavor }}-${{ matrix.backend }}
-          EMU68_INSTALL_DIR: install-${{ matrix.flavor }}-${{ matrix.backend }}
-          EMU68_CONFIGURE_ARGS: "-DEMU68_DEBUG_BACKEND=${{ matrix.backend }} -DEMU68_FORCE_LVO_CACHE_OPS=${{ matrix.force_lvo }}"
+          EMU68_BUILD_DIR: build-${{ matrix.name }}
+          EMU68_INSTALL_DIR: install-${{ matrix.name }}
+          EMU68_CONFIGURE_ARGS: ${{ matrix.args }}
 
       - name: Upload runtime artifacts
+        if: matrix.name != 'rangeops'
         uses: actions/upload-artifact@v7
         with:
-          name: emu68-drivers-${{ matrix.flavor }}-${{ matrix.backend }}
+          name: emu68-drivers-${{ matrix.name }}
           path: |
-            install-${{ matrix.flavor }}-${{ matrix.backend }}/LIBS
-            install-${{ matrix.flavor }}-${{ matrix.backend }}/DEVS
-            install-${{ matrix.flavor }}-${{ matrix.backend }}/C
-            install-${{ matrix.flavor }}-${{ matrix.backend }}/Storage
+            install-${{ matrix.name }}/LIBS
+            install-${{ matrix.name }}/DEVS
+            install-${{ matrix.name }}/C
+            install-${{ matrix.name }}/Storage
           if-no-files-found: error

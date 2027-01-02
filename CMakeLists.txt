@@ -68,6 +68,7 @@ set(EMU68_TRACE   "" CACHE STRING "Components pinned to the trace tier (list, or
 set(EMU68_DEBUG_COMPONENTS
     emu68-common
     emu68-gic400-library
+    emu68-interrupt-library
     emu68-pcie-library
     emu68-xhci-driver-context
     emu68-xhci-driver-legacy
@@ -78,13 +79,12 @@ set(EMU68_DEBUG_COMPONENTS
 
 # Force cache_ops.h's cache_pre_dma()/cache_post_dma() through the exec LVO
 # instead of the emu68 inline LINE-F fast path (see emu68-common/include/cache_ops.h).
-# Both settings are shipped release flavors: ON builds the standard archives that
-# run on any Emu68 from 1.1.0-beta.1 on; OFF (the default) builds the "-rangeops" archives,
-# whose drivers need the dcache extensions (the dcache-range-ops capability); on other
-# firmware their xhci/genet/nvme drivers refuse to load at boot.
+# Releases are built with ON, the default: exec's calls are served by Emu68's own
+# 68040.library.  OFF, the inline opcodes, is for a comparison.  Those drivers need the
+# dcache extensions (the dcache-range-ops capability) and refuse to load without them.
 option(EMU68_FORCE_LVO_CACHE_OPS
     "Route cache_pre_dma()/cache_post_dma() through the exec LVO instead of the emu68 inline fast path"
-    OFF)
+    ON)
 
 # vchiq.device's test-only commands, for emu68-vchiq-driver's hardware test cycle
 # (tests/: the repair test).  Never set for a release.
@@ -170,6 +170,7 @@ endfunction()
 # Picasso96 API headers, come with the toolchain image (amiga-build-container).
 set(EMU68_COMMON_SOURCE_DIR       "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-common"        CACHE PATH "Path to emu68-common sources")
 set(EMU68_GIC400_SOURCE_DIR        "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-gic400-library" CACHE PATH "Path to emu68-gic400-library sources")
+set(EMU68_INTERRUPT_SOURCE_DIR     "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-interrupt-library" CACHE PATH "Path to emu68-interrupt-library sources")
 set(EMU68_PCIE_SOURCE_DIR          "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-pcie-library"  CACHE PATH "Path to emu68-pcie-library sources")
 set(EMU68_XHCI_CONTEXT_SOURCE_DIR  "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-xhci-driver-context" CACHE PATH "Path to emu68-xhci-driver-context (6.x, context HCD ABI) sources")
 set(EMU68_XHCI_LEGACY_SOURCE_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/components/emu68-xhci-driver-legacy"  CACHE PATH "Path to emu68-xhci-driver-legacy (5.x, classic V1/V2 HCD interface) sources")
@@ -183,6 +184,7 @@ foreach(required_path
     EMU68_DRIVER_STACK_TOOLCHAIN_FILE
     EMU68_COMMON_SOURCE_DIR
     EMU68_GIC400_SOURCE_DIR
+    EMU68_INTERRUPT_SOURCE_DIR
     EMU68_PCIE_SOURCE_DIR
     EMU68_XHCI_CONTEXT_SOURCE_DIR
     EMU68_XHCI_LEGACY_SOURCE_DIR
@@ -288,22 +290,27 @@ endfunction()
 # stack-wide debug backend/level args, handled inside add_stack_project().
 add_stack_project(emu68-common "${EMU68_COMMON_SOURCE_DIR}")
 add_stack_project(emu68-gic400-library "${EMU68_GIC400_SOURCE_DIR}" DEPENDS emu68-common)
-add_stack_project(emu68-pcie-library "${EMU68_PCIE_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library)
-add_stack_project(emu68-xhci-driver-context "${EMU68_XHCI_CONTEXT_SOURCE_DIR}" DEPENDS emu68-pcie-library)
+# interrupt.library with gic-400.intc, rp1.intc, bcm2712-mip.intc and the gic400.library forwarder: built for
+# Emu68 to embed (docs/devicetree-plan.md, section 5), so the package target leaves it out. The
+# xhci drivers use its headers, for the USB controllers of a Pi 5. Its tests call the forwarder
+# through emu68-gic400-library's headers, as an old driver does.
+add_stack_project(emu68-interrupt-library "${EMU68_INTERRUPT_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library)
+add_stack_project(emu68-pcie-library "${EMU68_PCIE_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library emu68-interrupt-library)
+add_stack_project(emu68-xhci-driver-context "${EMU68_XHCI_CONTEXT_SOURCE_DIR}" DEPENDS emu68-pcie-library emu68-interrupt-library)
 # Legacy (5.x) xhci variant for classic Poseidon 4.x (or Neptune): xhci-legacy.device, next to
 # the context variant's xhci.device in DEVS/USBHardware.
 add_stack_project(emu68-xhci-driver-legacy "${EMU68_XHCI_LEGACY_SOURCE_DIR}"
-    DEPENDS emu68-pcie-library)
+    DEPENDS emu68-pcie-library emu68-interrupt-library)
 add_stack_project(lwip-amiga "${LWIP_AMIGA_SOURCE_DIR}" DEPENDS emu68-common)
 # genet.device: one driver with both interfaces, netdev (for lwip-amiga, whose
 # Netdev package it consumes) and SANA-II; genet-stats with it.
-add_stack_project(emu68-genet-driver-netdev "${EMU68_GENET_NETDEV_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library lwip-amiga)
+add_stack_project(emu68-genet-driver-netdev "${EMU68_GENET_NETDEV_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library emu68-interrupt-library lwip-amiga)
 add_stack_project(emu68-nvme-driver ${EMU68_NVME_SOURCE_DIR} DEPENDS emu68-pcie-library emu68-common)
 # VideoCore VPU: vchiq.device (the VCHIQ transport), videocore.audio (an AHI driver on
 # the firmware's audio service) and the VCHIQInfo check; the test rig (VCHIQTest) goes
 # to Developer/ only.  The video libraries (videocodec.library, its backends
 # videocore.codec and rpivid.codec, vcjpeg.datatype, VCGrab) are Kinora's since 2.4.0.
-add_stack_project(emu68-vchiq-driver "${EMU68_VCHIQ_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library)
+add_stack_project(emu68-vchiq-driver "${EMU68_VCHIQ_SOURCE_DIR}" DEPENDS emu68-common emu68-gic400-library emu68-interrupt-library)
 
 get_property(_stack_targets GLOBAL PROPERTY EMU68_STACK_TARGETS)
 add_custom_target(stack ALL DEPENDS ${_stack_targets})
@@ -394,34 +401,15 @@ if(NOT EMU68_DEBUG_BACKEND STREQUAL "off" AND NOT EMU68_TIER STREQUAL "debug")
     string(APPEND DEBUG_BACKEND_DESCRIPTION "\n  Debug tier: ${EMU68_TIER}.")
 endif()
 
-# Describe the cache-op flavor the same way — each archive must say which Emu68
-# it runs on, because picking the wrong one is not a cosmetic mistake.
-# RANGEOPS_BUILD (0/1) lets the generated Install script know its own flavor.
-if(EMU68_FORCE_LVO_CACHE_OPS)
-    set(RANGEOPS_BUILD 0)
-    set(CACHE_OPS_DESCRIPTION
-        "Standard build - runs on any Emu68 from 1.1.0-beta.1 on, but is much\n  slower on an Emu68 without the dcache extensions (see below).")
-    set(CACHE_OPS_FIRMWARE_REQ "Emu68 1.1.0-beta.1 or newer\n    https://github.com/michalsc/Emu68")
-else()
-    set(RANGEOPS_BUILD 1)
-    set(CACHE_OPS_DESCRIPTION
-        "RANGEOPS build - the faster build, but it REQUIRES an Emu68 with\n  the dcache extensions: one newer than 1.1.0-beta.1, or a custom\n  build.  On any other firmware xhci.device (6.x),\n  genet.device and nvme.device notice this at boot and refuse to\n  load rather than crash (the -serial build logs why); use the\n  standard archive there.")
-    set(CACHE_OPS_FIRMWARE_REQ "an Emu68 with the dcache extensions\n    (newer than 1.1.0-beta.1, or a custom build)\n    https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops")
-endif()
-
-# Suffix the package name by cache-op flavor and backend so a release can ship
-# multiple variants side by side.  The standard (LVO) flavor is the
-# stock-firmware-safe download and keeps the historical unsuffixed names; the
-# rangeops flavor (the CMake default) needs the dcache extensions and is marked so
-# it can never be mistaken for it.  'off' is the production backend and adds no
-# token (and no tier can change what it contains).  Anything that is not the
-# plain debug build says so, so a profiling or trace archive is never mistaken
-# for it: the baseline tier when it is not the default, and "-mixed" when
-# per-component overrides are in play (which components those are is a
-# developer-local choice, not a name).
-if(EMU68_FORCE_LVO_CACHE_OPS)
-    set(PACKAGE_SUFFIX "")
-else()
+# Suffix the package name by debug backend, so that a release can ship both archives
+# side by side.  'off' is the production backend and adds no token (and no tier can
+# change what it contains).  Anything that is not the plain debug build says so, so a
+# profiling or trace archive is never mistaken for it: the baseline tier when it is not
+# the default, and "-mixed" when per-component overrides are in play (which components
+# those are is a developer-local choice, not a name).  The same goes for
+# "-rangeops", a build without EMU68_FORCE_LVO_CACHE_OPS, which no release has since 3.0.0.
+set(PACKAGE_SUFFIX "")
+if(NOT EMU68_FORCE_LVO_CACHE_OPS)
     set(PACKAGE_SUFFIX "-rangeops")
 endif()
 if(NOT EMU68_DEBUG_BACKEND STREQUAL "off")
@@ -488,46 +476,22 @@ file(WRITE "${CMAKE_BINARY_DIR}/installer/VERSIONS.txt"
   vchiq.device           ${VCHIQ_VERSION}
   videocore.audio        ${VCHIQ_VERSION}
 
-Archive variants:
+Archives:
 
-  emu68-drivers-${PACKAGE_VERSION}.lha                  standard, debug output off
-  emu68-drivers-${PACKAGE_VERSION}-serial.lha           standard, debug output on serial
-  emu68-drivers-${PACKAGE_VERSION}-rangeops.lha         rangeops, debug output off
-  emu68-drivers-${PACKAGE_VERSION}-rangeops-serial.lha  rangeops, debug output on serial
+  emu68-drivers-${PACKAGE_VERSION}.lha         the one to take
+  emu68-drivers-${PACKAGE_VERSION}-serial.lha  with debug output on serial, for finding faults
 
-Which one to take:
+Both need Emu68 26.0 or newer.
 
-  Emu68            USB stack     Archive             USB driver
-  ---------------  ------------  ------------------  ----------------------
-  without dcache   Poseidon 4.x  <ver>.lha           xhci-legacy.device 5.x
-  without dcache   Neptune 6.x   <ver>.lha           xhci.device 6.x
-  with dcache      Poseidon 4.x  <ver>-rangeops.lha  xhci-legacy.device 5.x
-  with dcache      Neptune 6.x   <ver>-rangeops.lha  xhci.device 6.x
+Which USB driver to take: xhci.device (6.x) for Neptune 6.x,
+xhci-legacy.device (5.x) for classic Poseidon 4.x.
 
-'without dcache' = the official Emu68 release 1.1.0-beta.1; older ones are too old.
-'with dcache' = an Emu68 newer than 1.1.0-beta.1, or a custom build.
-
-Every archive works with any TCP/IP stack: genet.device serves the bundled
+Both archives work with any TCP/IP stack: genet.device serves the bundled
 bsdsocket.library through its netdev interface, and Roadshow, AmiTCP or Miami
 through SANA-II. The bundled stack carries one interface at a time besides
 loopback.
 
-The standard archives run on any Emu68 from 1.1.0-beta.1 on.  The -rangeops
-archives hold the same drivers built to use the dcache extensions and are
-considerably faster, but official releases up to 1.1.0-beta.1 lack those
-extensions, so they need a newer Emu68 or a custom build:
-
-  https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops
-
-gic400.library is no longer among them: Emu68 carries it since 1.1.0-beta.1.
-
-On any other firmware the -rangeops xhci/genet/nvme drivers refuse to load
-rather than crash, so use the standard archives there.
-
-The VideoCore parts (vchiq.device and videocore.audio), experimental, need an
-Emu68 newer than 1.1.0-beta.1, which has the extensions too, so for those take
-the -rangeops archives.  The video libraries that used to come with them ship
-with Kinora now.
+gic400.library is no longer among the files: Emu68 carries it.
 ")
 
 # Root 'Licenses' summary — one entry per bundled component plus a binary->component
@@ -596,8 +560,8 @@ add_custom_target(package
     # Copy runtime directories
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/LIBS" "${PACKAGE_STAGE}/LIBS"
-    # gic400.library is built for Emu68, which carries it in its ROM since 1.1.0-beta.1,
-    # the oldest Emu68 the Install script accepts: a copy in LIBS: is never opened there.
+    # gic400.library is built for Emu68, which carries it in its ROM:
+    # a copy in LIBS: is never opened there.
     COMMAND ${CMAKE_COMMAND} -E rm -f "${PACKAGE_STAGE}/LIBS/gic400.library"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/DEVS" "${PACKAGE_STAGE}/DEVS"
@@ -641,6 +605,16 @@ add_custom_target(package
         "${CMAKE_INSTALL_PREFIX}/include/inline"  "${PACKAGE_STAGE}/Developer/include/inline"
     COMMAND ${CMAKE_COMMAND} -E copy_directory
         "${CMAKE_INSTALL_PREFIX}/include/pragmas" "${PACKAGE_STAGE}/Developer/include/pragmas"
+    # interrupt.library (emu68-interrupt-library) is not released yet: of all Emu68 builds only
+    # ours for the Pi 5 carries it. Its developer files stay out of the archive until it is.
+    COMMAND ${CMAKE_COMMAND} -E rm -f
+        "${PACKAGE_STAGE}/Developer/Autodocs/interrupt.doc"
+        "${PACKAGE_STAGE}/Developer/FD/interrupt_lib.fd"
+        "${PACKAGE_STAGE}/Developer/include/proto/interrupt.h"
+        "${PACKAGE_STAGE}/Developer/include/clib/interrupt_protos.h"
+        "${PACKAGE_STAGE}/Developer/include/inline/interrupt.h"
+        "${PACKAGE_STAGE}/Developer/include/pragmas/interrupt_pragmas.h"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${PACKAGE_STAGE}/Developer/sfd" # holds interrupt.sfd alone
     COMMAND ${CMAKE_COMMAND} -E make_directory "${PACKAGE_STAGE}/Developer/include/devices"
     COMMAND ${CMAKE_COMMAND} -E copy
         "${CMAKE_INSTALL_PREFIX}/include/devices/nvme.h"

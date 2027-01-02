@@ -16,16 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         backend: ["off", "serial"]
-        # lvo: cache ops through the exec LVO, runs on any Emu68 from 1.1.0-beta.1 on —
-        # ships as the unsuffixed archives. rangeops: inline LINE-F range
-        # opcodes, runtime-gated on the /emu68 dcache-range-ops capability
-        # — ships as the -rangeops archives.
-        flavor: ["lvo", "rangeops"]
-        include:
-          - flavor: lvo
-            force_lvo: "ON"
-          - flavor: rangeops
-            force_lvo: "OFF"
 
     steps:
       - name: Checkout (with submodules)
@@ -33,28 +23,28 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Build and package ${{ matrix.flavor }} / ${{ matrix.backend }}
+      - name: Build and package with debug output ${{ matrix.backend }}
         run: ./scripts/docker-build.sh --target package
         env:
-          EMU68_BUILD_DIR: build-${{ matrix.flavor }}-${{ matrix.backend }}
-          EMU68_INSTALL_DIR: install-${{ matrix.flavor }}-${{ matrix.backend }}
-          EMU68_CONFIGURE_ARGS: "-DEMU68_DEBUG_BACKEND=${{ matrix.backend }} -DEMU68_FORCE_LVO_CACHE_OPS=${{ matrix.force_lvo }}"
+          EMU68_BUILD_DIR: build-${{ matrix.backend }}
+          EMU68_INSTALL_DIR: install-${{ matrix.backend }}
+          EMU68_CONFIGURE_ARGS: "-DEMU68_DEBUG_BACKEND=${{ matrix.backend }}"
 
       - name: Upload package
         uses: actions/upload-artifact@v7
         with:
-          name: package-${{ matrix.flavor }}-${{ matrix.backend }}
-          path: build-${{ matrix.flavor }}-${{ matrix.backend }}/package/emu68-drivers-*.lha
+          name: package-${{ matrix.backend }}
+          path: build-${{ matrix.backend }}/package/emu68-drivers-*.lha
           if-no-files-found: error
 
       # The release body (component versions + archive variants) is identical
-      # across all legs; take it from one.
+      # in both legs; take it from one.
       - name: Upload release body
-        if: matrix.flavor == 'lvo' && matrix.backend == 'off'
+        if: matrix.backend == 'off'
         uses: actions/upload-artifact@v7
         with:
           name: release-body
-          path: build-lvo-off/installer/VERSIONS.txt
+          path: build-off/installer/VERSIONS.txt
           if-no-files-found: error
 
   release:
@@ -77,12 +67,12 @@ jobs:
           name: release-body
           path: notes
 
-      # merge-multiple would silently keep one file if two legs ever produced
-      # the same archive name; four distinct names is the packaging contract.
-      - name: Check all four archives are distinct
+      # merge-multiple would silently keep one file if both legs ever produced
+      # the same archive name; two distinct names is the packaging contract.
+      - name: Check that both archives are there
         run: |
           ls -l packages
-          test "$(ls packages/*.lha | wc -l)" -eq 4
+          test "$(ls packages/*.lha | wc -l)" -eq 2
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3

@@ -1,10 +1,11 @@
 # Emu68 Driver Stack
 
-AmigaOS drivers that let your Amiga use the hardware of the Raspberry Pi 4 or
-Compute Module 4 it is running on. If you have a PiStorm with Emu68, this
+AmigaOS drivers that let your Amiga use the hardware of the Raspberry Pi 4, Compute
+Module 4 or Raspberry Pi 5 it is running on. If you have a PiStorm with Emu68, this
 package gives you USB, Gigabit Ethernet with a TCP/IP stack, and NVMe solid-state
 storage — as ordinary Amiga libraries and devices, driven from AmigaOS 3.x — and,
-as an experiment, the link to the Pi's VideoCore and sound through it.
+as an experiment, the link to the Pi's VideoCore and sound through it. On a Pi 5, USB and
+NVMe work.
 
 > **Upgrading from 2.3?** The video libraries (`videocodec.library` with its
 > codecs, `vcjpeg.datatype`, `VCGrab`) come with [Kinora](https://github.com/rondoval/kinora)
@@ -22,7 +23,8 @@ as an experiment, the link to the Pi's VideoCore and sound through it.
 
 ## What you get
 
-- **USB** — `xhci.device` (for Neptune) or `xhci-legacy.device` (for classic Poseidon 4.x) drives the USB controllers of the Pi 4 and CM4; `xhci.device` also those of the Pi 5. Each one
+- **USB** — `xhci.device` (for Neptune) or `xhci-legacy.device` (for classic Poseidon 4.x)
+  drives the USB controllers of the Pi 4, CM4 and Pi 5. Each controller
   is a separate unit that has to be added to your USB stack on its own; the
   driver's own documentation lists which units your board has. Needs a USB
   stack — [Neptune](https://github.com/rondoval/neptune-usb-stack) or classic Poseidon 4.x -
@@ -49,58 +51,39 @@ as an experiment, the link to the Pi's VideoCore and sound through it.
   `vcjpeg.datatype`, `VCGrab`) come with [Kinora](https://github.com/rondoval/kinora).
 - **Supporting libraries** — `pcie.library` (with a host-bridge module for each kind of Pi),
   which the USB and NVMe drivers need and the installer brings along, with the `lspci` tool,
-  and `openpci.library` for programs such as `identify.library`. The `gic400.library` that
-  every driver uses comes with Emu68.
+  and `openpci.library` for programs such as `identify.library`.
 
 ## Requirements
 
-- A Raspberry Pi 4 or CM4 running [Emu68](https://github.com/michalsc/Emu68)
-  **1.1.0-beta.1 or newer**, or the custom build named below; the installer stops on an
-  older one. On a Raspberry Pi 5, with an Emu68 made for it, `xhci.device` and
-  `nvme.device` work; the Ethernet and VideoCore drivers here are for the Pi 4 and CM4
+- A Raspberry Pi 4, CM4 or Pi 5 with [Emu68](https://github.com/michalsc/Emu68) **26.0 or
+  newer**; the installer stops on an older one. On a Pi 5 only USB and NVMe work: the
+  Ethernet and VideoCore drivers here are for the Pi 4 and CM4
 - AmigaOS 3.x
 - For USB: a USB stack, Neptune or classic Poseidon 4.x (not included — see
   *What to download and install* below)
 - For networking: either the bundled lwip-amiga stack or a third-party one such
   as Roadshow, AmiTCP or Miami; `genet.device` works with either
-- For the VideoCore parts: an Emu68 newer than 1.1.0-beta.1 with the `cma` overlay
+- For the VideoCore parts: Emu68's `cma` overlay
   (`vchiq.device` keeps 336 KiB there: the smallest zone, `size=2`, is enough);
   `videocore.audio` needs AHI. The archive's `ReadMe` has the settings
 
 ## What to download and install
 
-**The one thing that decides everything: does your Emu68 have the dcache
-extensions?**
+Download **`emu68-drivers-<ver>.lha`** from the
+[Releases](https://github.com/rondoval/emu68-driver-stack/releases) page. The `-serial`
+archive there holds the same drivers with serial-port diagnostics: take it only when
+chasing a problem.
 
-Official Emu68 releases up to 1.1.0-beta.1 do not have them — they came to its
-JIT later, so having them means running a newer Emu68 or
-[a custom Emu68 build](https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops).
-Without them the drivers still work, but the cache housekeeping around every
-transfer has to be done the slow way — and the bundled TCP/IP stack, which is
-built around that housekeeping being cheap, ends up *slower* than Roadshow,
-AmiTCP or Miami. So on those releases take the standard archive with one of those
-stacks. With the extensions, take the `-rangeops` archive and the bundled
-lwip-amiga stack, which gets you close to gigabit line rate. The Ethernet driver
-is the same either way: `genet.device` serves every stack. USB is a separate,
-independent question: it depends only on which USB stack you run.
+Which USB driver you need depends on your USB stack:
 
-The VideoCore parts (`vchiq.device` and its sound) need an Emu68 newer than
-1.1.0-beta.1, which has the extensions too, so for those take the `-rangeops`
-archive.
-
-Archives are on the [Releases](https://github.com/rondoval/emu68-driver-stack/releases)
-page. **Find your row.**
+| Your USB stack | USB driver |
+|---|---|
+| Neptune 6.x | `xhci.device` **6.x** |
+| classic Poseidon 4.x | `xhci-legacy.device` **5.x** |
 
 The installer asks for the Ethernet driver and the TCP/IP stack separately —
 they are independent choices: `genet.device` works with any stack, and the
 bundled stack drives SANA-II hardware too.
-
-| Your Emu68 | Your USB stack | Download | TCP/IP | USB |
-|---|---|---|---|---|
-| Official release 1.1.0-beta.1 | classic Poseidon 4.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci-legacy.device` **5.x** |
-| Official release 1.1.0-beta.1 | Neptune 6.x | `emu68-drivers-<ver>.lha` | Roadshow / AmiTCP / Miami, or the bundled stack | `xhci.device` **6.x** |
-| Newer, or a custom build with the dcache extensions | classic Poseidon 4.x | `emu68-drivers-<ver>-rangeops.lha` | bundled lwip-amiga | `xhci-legacy.device` **5.x** |
-| Newer, or a custom build with the dcache extensions | Neptune 6.x | `emu68-drivers-<ver>-rangeops.lha` | bundled lwip-amiga | `xhci.device` **6.x** |
 
 **Installing the bundled stack replaces your `bsdsocket.library`**, so
 Roadshow, AmiTCP and Miami stop working — and it installs its own `ping`,
@@ -123,26 +106,9 @@ the classic interface and runs on both, on Neptune just without real USB 3.0 or 
 storage — so it is the safe answer if you are unsure. The two have different names and
 can both be installed; up to 5.5 the 5.x driver was `xhci.device` too.
 
-The two `-serial` archives are the same drivers with serial-port diagnostics —
-take one only when chasing a problem. Installing a `-rangeops` archive on an
-Emu68 without the extensions is safe: the installer checks, says so, and stops
-without changing anything.
-
-Where the advice comes from — measured TCP throughput, `genet.device`'s netdev
-interface + the bundled stack, on a gigabit LAN:
-
-| Archive | Emu68 | Download | Upload |
-|---|---|---|---|
-| standard | without the extensions | 104 Mb/s | 79 Mb/s |
-| standard | with the extensions | 698 Mb/s | 477 Mb/s |
-| `-rangeops` | with the extensions | near line rate | near line rate |
-
-Over `genet.device`'s SANA-II interface the same stack, `-rangeops` archive,
-measures about 440 Mb/s down and 650 Mb/s up: SANA-II copies every packet and
-cannot offload checksums.
-
-Why the extensions make that much difference is explained in
-[DEVELOPING.md](DEVELOPING.md#the-dcache-extensions).
+On a gigabit LAN `genet.device` with the bundled stack runs near line rate both
+ways. Over its SANA-II interface the same stack measures about 440 Mb/s down and
+650 Mb/s up: SANA-II copies every packet and cannot offload checksums.
 
 ## Installing
 
@@ -184,5 +150,5 @@ cd emu68-driver-stack
 ```
 
 [DEVELOPING.md](DEVELOPING.md) covers the toolchain, the build options, the
-debug backend and tiers, the cache-op flavors, packaging and the release
+debug backend and tiers, the dcache extensions, packaging and the release
 process.

@@ -1,6 +1,7 @@
 emu68 Driver Stack @PACKAGE_VERSION@
 ========================
-@BUILD_NOTICE@AmigaOS drivers for Raspberry Pi 4 / Compute Module 4 running Emu68.
+@BUILD_NOTICE@AmigaOS drivers for Raspberry Pi 4, Compute Module 4 and Raspberry Pi 5
+running Emu68.
 
 *** UPGRADING FROM 2.0? Two things can change how your machine comes up.
 *** Network interfaces are no longer configured in ENVARC:netstack.prefs -
@@ -17,58 +18,32 @@ THIS ARCHIVE
   Debug output: @DEBUG_BACKEND@
   @DEBUG_BACKEND_DESCRIPTION@
 
-  @CACHE_OPS_DESCRIPTION@
-
 
 WHAT TO INSTALL
 ---------------
 
-The one thing that decides everything: does your Emu68 have the dcache
-extensions? Official Emu68 releases up to 1.1.0-beta.1 do not have them - they
-came to its JIT later, so having them means running a newer Emu68 or a custom
-build:
-
-  https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops
-
-Without them the drivers still work, but the cache housekeeping around every
-transfer has to be done the slow way - and the bundled TCP/IP stack, which is
-built around that housekeeping being cheap, ends up SLOWER than Roadshow,
-AmiTCP or Miami. So on those releases take the standard archive with one of
-those stacks. With the extensions, take the '-rangeops' archive and the bundled
-lwip-amiga stack, which gets you close to gigabit line rate. The Ethernet
-driver is the same either way: genet.device serves every stack. USB is a
-separate, independent question: it depends only on which USB stack you run.
-
-The VideoCore parts (vchiq.device and videocore.audio) need an Emu68 newer
-than 1.1.0-beta.1, which has the extensions too, so for those take the
-'-rangeops' archive. The video libraries that came with them up to 2.3 ship
-with Kinora now.
+The drivers need Emu68 26.0 or newer, on every board. Take the archive without
+'-serial' in its name. The '-serial' one holds the same drivers with
+serial-port diagnostics: take it only when chasing a problem.
 
 The installer asks two separate questions - whether to install genet.device,
 and which TCP/IP stack. They are independent: genet.device works with either,
 the bundled lwip-amiga stack through its fast netdev interface, Roadshow,
 AmiTCP and Miami through its SANA-II one.
 
-An Emu68 older than 1.1.0-beta.1 is too old for either archive: it has no
-gic400.library of its own, which every driver here needs. The Install script
-says so and stops without changing anything. The custom build above calls
-itself 1.1.0-alpha.2, but it has the library and is new enough.
+On an Emu68 older than 26.0 the Install script says so and stops without
+changing anything.
 
-Find your row:
+Which USB driver:
 
-  Emu68            USB stack     Archive             USB driver
-  ---------------  ------------  ------------------  ----------------------
-  without dcache   Poseidon 4.x  <ver>.lha           xhci-legacy.device 5.x
-  without dcache   Neptune 6.x   <ver>.lha           xhci.device 6.x
-  with dcache      Poseidon 4.x  <ver>-rangeops.lha  xhci-legacy.device 5.x
-  with dcache      Neptune 6.x   <ver>-rangeops.lha  xhci.device 6.x
+  USB stack        USB driver
+  ---------------  ----------------------
+  Poseidon 4.x     xhci-legacy.device 5.x
+  Neptune 6.x      xhci.device 6.x
 
-  without dcache   the official Emu68 release 1.1.0-beta.1
-  with dcache      an Emu68 newer than 1.1.0-beta.1, or a custom build
   Poseidon 4.x     classic Poseidon (Chris Hodges)
   Neptune 6.x      Neptune, an incompatible fork of the Poseidon USB stack
                    (6.0-6.2 were published as "Poseidon for AmigaOS")
-  <ver>.lha        emu68-drivers-@PACKAGE_VERSION@.lha
 
 INSTALLING THE BUNDLED STACK REPLACES YOUR bsdsocket.library, so Roadshow,
 AmiTCP and Miami stop working. It also installs its own ping, traceroute, arp,
@@ -87,32 +62,19 @@ runs on both, on Neptune just without real USB 3.0 or fast UAS storage - so it
 is the safe answer if you are unsure. The two have different names and can
 both be installed.
 
-The two '-serial' archives are the same drivers with serial-port diagnostics -
-take one only when chasing a problem. Installing a '-rangeops' archive on an
-Emu68 without the extensions is safe: the Install script checks, says so, and
-stops without changing anything.
-
-Where the advice comes from - measured TCP throughput over gigabit Ethernet,
-using genet.device with the bundled lwip-amiga stack:
-
-  Emu68 without extensions,   standard archive   104 Mbit/s in,  79 out
-  Emu68 with the extensions,  standard archive   698 Mbit/s in, 477 out
-  Emu68 with the extensions,  -rangeops archive  near line rate
-
-Those use genet.device's netdev interface. Over its SANA-II interface the same
-stack, -rangeops archive, measures about 440 Mbit/s in and 650 out: SANA-II
-copies every packet and cannot offload checksums, so it gives up much of the
-netdev gain.
+Over gigabit Ethernet genet.device with the bundled lwip-amiga stack runs near
+line rate both ways. Over its SANA-II interface the same stack measures about
+440 Mbit/s in and 650 out: SANA-II copies every packet and cannot offload
+checksums.
 
 
 COMPONENTS
 ----------
 
 gic400.library (part of Emu68, not in this archive)
-  The interrupt controller library every driver here needs, including
-  pcie.library. Emu68 carries it since 1.1.0-beta.1 and has it in memory from
-  boot on, so the copy that releases up to 2.4 put in LIBS: is never opened
-  there. The installer offers to delete it.
+  The interrupt controller library. Emu68 has it in memory from boot on, so
+  the copy that releases up to 2.4 put in LIBS: is never opened. The installer
+  offers to delete it.
 
 pcie.library @PCIE_VERSION@ (LIBS:)
   Talks to the Pi's PCIe bus: finds the devices on it and makes them available
@@ -120,8 +82,8 @@ pcie.library @PCIE_VERSION@ (LIBS:)
 
 bcm2711-pcie.hostbridge, bcm2712-pcie.hostbridge (LIBS:)
   What pcie.library needs to know about one kind of Pi: how to switch its
-  PCIe port on and bring the link up. The first is for the Pi 4, Pi 400 and
-  CM4, the second for the Pi 5's external PCIe connector. Both are installed;
+  PCIe port on and bring the link up. The first is for the Pi 4 and CM4,
+  the second for the Pi 5's external PCIe connector. Both are installed;
   pcie.library loads the one that fits the machine.
 
 bcmpcie.library @PCIE_VERSION@ (LIBS:)
@@ -129,8 +91,8 @@ bcmpcie.library @PCIE_VERSION@ (LIBS:)
   passes their calls on to pcie.library.
 
 xhci.device, xhci-legacy.device (DEVS:USBHardware/)
-  USB 2.0/3.0 for the Raspberry Pi 4 / CM4, and with xhci.device also for the
-  Pi 5 (add its units 0 and 1). Every USB controller it finds is a separate
+  USB 2.0/3.0 for the Raspberry Pi 4, CM4 and Pi 5 (on a Pi 5 add both unit 0
+  and unit 1). Every USB controller it finds is a separate
   UNIT, and each unit has to be added to your USB stack on its own -
   which units exist depends on your board. See the driver's own README in
   Documentation/emu68-xhci-driver-context/ (or .../-legacy/ for the 5.x
@@ -155,8 +117,8 @@ genet.device @GENET_VERSION@ (DEVS:Networks/)
   interface, Roadshow, AmiTCP and Miami its SANA-II one. One stack uses the
   port at a time. It replaces both earlier lines, the netdev 4.x and the
   SANA-II 3.x driver; lwip-amiga 1.4 to 1.8 take the slower SANA-II
-  interface unless their interface file says TYPE=NETDEV. Its counter tools, netdev-stats and genet-stats, install to C:
-  with it.
+  interface unless their interface file says TYPE=NETDEV. Its counter tools,
+  netdev-stats and genet-stats, install to C: with it.
 
 lwip-amiga @LWIP_VERSION@ (LIBS:bsdsocket.library @BSDSOCKET_VERSION@)
   A modern TCP/IP stack. It provides the standard AmigaOS networking API under
@@ -292,8 +254,7 @@ INSTALLATION
 Run the included 'Install' script using the Commodore Installer tool
 (v43.3 or later, included with AmigaOS 3.1.4+).
 
-The first screen names the archive you are installing from. The installer
-then asks which USB drivers you want (xhci.device, xhci-legacy.device, both
+The installer asks which USB drivers you want (xhci.device, xhci-legacy.device, both
 or none - ticked as the machine has them), whether to install genet.device,
 and which TCP/IP stack (the bundled lwip-amiga, or leave bsdsocket.library
 alone). The TCP/IP answer starts at what you have installed: the bundled stack
@@ -323,8 +284,8 @@ Answer 'Keep my stack' and your bsdsocket.library and commands stay;
 genet.device works with them. Updating the bundled stack does not ask.
 
 A copy already on your system is left alone when it is the same file, and
-replaced when it is the same version from another archive (switching between
-the standard, -rangeops and -serial archives replaces every driver). Only a
+replaced when it is the same version from another archive (switching to
+or from the -serial archive replaces every driver). Only a
 newer copy than the one in the archive makes the installer ask before going
 back. bsdsocket.library is always replaced when you choose the bundled
 stack.
@@ -334,13 +295,9 @@ you that the interface settings in your ENVARC:netstack.prefs are no longer
 read. It changes nothing - see AFTER INSTALLATION for what to move where.
 
 The Install script first checks your Emu68, and stops if it is older than
-1.1.0-beta.1. On the -rangeops archives it then checks that your Emu68 has
-the dcache extensions and refuses to continue if it does not. If you are
-preparing a disk on a machine that is not the target, it warns and lets you
-carry on. On the standard archive the same check tells you when your Emu68
-has the extensions, so the -rangeops archive would suit it better. The small
-tool it uses for its checks runs from the unpacked archive and is never copied
-to C:.
+26.0. If you are preparing a disk on a machine that is not
+the target, it warns and lets you carry on. The small tool it uses for its
+checks runs from the unpacked archive and is never copied to C:.
 
 Manual installation: copy files to the destinations listed above and reboot.
 
@@ -422,9 +379,9 @@ full set is:
 REQUIREMENTS
 ------------
 
-  - Raspberry Pi 4 or CM4 running @CACHE_OPS_FIRMWARE_REQ@
-  - Or a Raspberry Pi 5 with an Emu68 made for it, for xhci.device and
-    nvme.device alone
+  - Raspberry Pi 4, CM4 or Pi 5 running Emu68 26.0 or newer
+    https://github.com/michalsc/Emu68
+    On a Pi 5 only USB and NVMe work
   - AmigaOS 3.x
   - USB stack (for the xhci drivers), distributed separately. The 6.x driver
     needs Neptune 6.2 or newer (6.2 was published as "Poseidon for AmigaOS");
@@ -433,8 +390,7 @@ REQUIREMENTS
     third-party stack such as Roadshow, AmiTCP or Miami. The bundled stack
     needs no genet at all if you connect through an Ethernet-type SANA-II
     card or USB adapter
-  - The VideoCore link (vchiq.device): Emu68 newer than 1.1.0-beta.1 with
-    the cma overlay
+  - The VideoCore link (vchiq.device): Emu68's cma overlay
   - Sound (videocore.audio): AHI 4 or 6, and what vchiq.device needs
 
 

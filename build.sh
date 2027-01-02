@@ -31,11 +31,10 @@
 # Env overrides:
 #     BACKEND=<pistorm|serial|off>  debug sink (default pistorm; use off for a release,
 #                                   which is silent regardless of the tiers below)
-#     FLAVOR=<rangeops|lvo>         cache-op flavor (default rangeops): rangeops emits
-#                                   the inline Emu68 range cache opcodes (needs the
-#                                   Emu68 dcache extensions, runtime-gated); lvo routes
-#                                   through exec CachePreDMA/CachePostDMA and runs on
-#                                   any Emu68 release (the unsuffixed release archives)
+#     FLAVOR=<lvo|rangeops>         how cache_ops.h keeps the cache right (default
+#                                   lvo, as in a release): lvo calls exec's
+#                                   CachePreDMA/CachePostDMA; rangeops emits Emu68's
+#                                   inline range opcodes, for a comparison
 #     TIER=<off|profile|debug|trace> what the stack emits through that sink; a
 #                                   cumulative ladder, default debug:
 #                                     off      nothing
@@ -78,7 +77,7 @@ DEBUG_TIER="${TIER:-debug}"
 TIER_PROFILE="${PROFILE:-}"
 TIER_DEBUG="${DEBUG:-}"
 TIER_TRACE="${TRACE:-}"
-CACHE_FLAVOR="${FLAVOR:-rangeops}"
+CACHE_FLAVOR="${FLAVOR:-lvo}"
 LTO="${LTO:-on}"
 
 # The local-build stamp (see the header), computed once per run.  Untracked files do
@@ -96,8 +95,8 @@ build_stamp() {
 }
 BUILD_STAMP="$(build_stamp)"
 case "$CACHE_FLAVOR" in
-    rangeops|lvo) ;;
-    *) echo "FLAVOR must be rangeops or lvo (got: $CACHE_FLAVOR)" >&2; exit 2 ;;
+    lvo|rangeops) ;;
+    *) echo "FLAVOR must be lvo or rangeops (got: $CACHE_FLAVOR)" >&2; exit 2 ;;
 esac
 ABS_INSTALL="$ROOT/$INSTALL_DIR"
 

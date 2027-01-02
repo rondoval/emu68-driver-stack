@@ -4,9 +4,8 @@
 ;
 ; NOTE: this is a template.  The build's `package` target generates the real
 ; `Install` from it, substituting @PACKAGE_VERSION_DISPLAY@ (the CMake project
-; version, plus the build stamp on a local build), @RANGEOPS_BUILD@ (0/1) from
-; the cache-op flavor and @DEBUG_BACKEND@ (off, serial or pistorm) from the debug
-; sink.
+; version, plus the build stamp on a local build), and @DEBUG_BACKEND@ (off,
+; serial or pistorm) from the debug sink.
 ;
 ; TEXT BUDGET - the Installer word-wraps display text at about 53 characters
 ; (topaz 8; it is really a pixel width, so a wider screen font wraps sooner)
@@ -20,7 +19,6 @@
 ; ReadMe or in the question's (help).
 
 (set #emu68-version "@PACKAGE_VERSION_DISPLAY@")
-(set #rangeops-build @RANGEOPS_BUILD@)
 (set #debug-backend "@DEBUG_BACKEND@")
 
 ; A system-wide install spread across LIBS:, DEVS: and C:; there is no single
@@ -56,13 +54,11 @@
 
 ; P_copyver - install one versioned file (library or device) safely.
 ; A newer bundled copy upgrades.  At the same version the checksum decides: an
-; identical file is kept, a different one is replaced without asking - the
-; standard, -rangeops and -serial archives of a release carry the same versions,
-; so that is a switch between archives (or a rebuild), and keeping the old build
-; would leave rangeops drivers that refuse to load on official Emu68.  Only an
-; installed copy NEWER than the bundled one asks first.  getversion returns 0 for
-; a missing file, so a fresh install always copies.  (optional "force") clears a
-; delete-protected destination left by a previous install.
+; identical file is kept, a different one is replaced without asking - the two
+; archives of a release carry the same versions, so that is a switch between them
+; (or a rebuild).  Only an installed copy NEWER than the bundled one asks first.
+; getversion returns 0 for a missing file, so a fresh install always copies.
+; (optional "force") clears a delete-protected destination left by a previous install.
 ; Returns 1 when the installed file is now the bundled build (copied, or found
 ; identical), 0 when a newer copy was kept - callers use this to keep the paired
 ; CLI tool in lockstep with the binary.
@@ -127,13 +123,9 @@
 )
 
 ; ---------------------------------------------------------------------------
-; Welcome - names the archive, so a wrong download shows on the first screen:
-; the cache-op flavour, and the debug sink unless the build is silent.
+; Welcome - names the debug sink unless the build is silent, so a wrong download
+; shows on the first screen.
 ; ---------------------------------------------------------------------------
-(set #welcome-archive "Archive: standard (Emu68 1.1.0-beta.1 or newer)\n")
-(if #rangeops-build
-    (set #welcome-archive "Archive: -rangeops (needs the dcache extensions)\n")
-)
 (set #welcome-debug "")
 (if (<> #debug-backend "off")
     (set #welcome-debug (cat "Diagnostic build (" #debug-backend " output): slower.\n"))
@@ -146,9 +138,9 @@
     (cat
         "Welcome to the emu68 Driver Stack installer.\n"
         "Version " #emu68-version "\n\n"
-        "Drivers for the Pi 4 / CM4 under Emu68: USB,\n"
-        "Ethernet, TCP/IP, NVMe, VideoCore, PCIe.\n\n"
-        #welcome-archive
+        "Drivers for the Pi 4, CM4 and Pi 5 under Emu68:\n"
+        "USB, Ethernet, TCP/IP, NVMe, VideoCore, PCIe.\n\n"
+        "They need Emu68 26.0 or newer.\n"
         #welcome-debug
         "\n"
         #welcome-next
@@ -157,41 +149,25 @@
 )
 
 ; ---------------------------------------------------------------------------
-; The oldest Emu68 these drivers run on is 1.1.0-beta.1.  They need
-; gic400.library, which every Emu68 from then on carries in its own ROM and which
-; is not part of this archive.  On an older one stop before anything is touched:
-; the drivers installed there need the gic400.library that is in LIBS:.
+; The oldest Emu68 these drivers are made for and tested on is 26.0, on every
+; board.  On an older one stop before anything is touched: nothing is tested
+; there, and without 26.0's cache opcodes exec's cache calls are slow.
 ;
-; C/emu68check VERSION compares the version, GIC400 tells whether the running
-; gic400.library is Emu68's own: RC 0 yes, 5 no, 10 not under Emu68.  An Emu68
-; that carries the library is new enough whatever it calls itself: the custom
-; build with the dcache extensions says 1.1.0-alpha.2.  RC 10 (a disk prepared on
-; another machine) and any other RC go on.
+; C/emu68check VERSION compares the version: RC 0 new enough, 5 older, 10 not
+; under Emu68.  RC 10 (a disk prepared on another machine) asks; any other RC goes on.
+; (safe) makes the query run in PRETEND mode too.
+; GIC400 tells whether the running gic400.library is Emu68's own, for the question
+; about the copy in LIBS: (further down): RC 0 yes, 5 no, 10 not under Emu68.
 ; ---------------------------------------------------------------------------
 (set #version-rc (run "C/emu68check VERSION" (safe)))
 (set #gic400-rc (run "C/emu68check GIC400" (safe)))
-(if (AND (= #version-rc 5) (<> #gic400-rc 0))
+(if (= #version-rc 5)
     (
-        (set #old-need
-            (cat
-                "They need Emu68 1.1.0-beta.1 or newer, which\n"
-                "brings gic400.library with it:\n"
-                "github.com/michalsc/Emu68/releases\n\n"
-            )
-        )
-        (if #rangeops-build
-            (set #old-need
-                (cat
-                    "This archive needs one newer than 1.1.0-beta.1\n"
-                    "or the custom build named in the ReadMe, the\n"
-                    "standard archive 1.1.0-beta.1 or newer.\n\n"
-                )
-            )
-        )
         (message
             (cat
                 "Your Emu68 is too old for these drivers.\n\n"
-                #old-need
+                "They need Emu68 26.0 or newer:\n"
+                "github.com/michalsc/Emu68/releases\n\n"
                 "Nothing has been changed, and your present\n"
                 "drivers keep working.  Install the newer Emu68,\n"
                 "then run this installer again."
@@ -202,75 +178,28 @@
     )
 )
 
-; ---------------------------------------------------------------------------
-; Firmware capability check.  The -rangeops drivers emit inline Emu68 range
-; cache opcodes; C/emu68check asks the firmware (via devicetree.resource)
-; whether it decodes them.  (safe) makes the probe run in PRETEND mode too - it
-; is query-only.  On a -rangeops archive:
-;   RC 0  capability advertised             -> proceed
-;   RC 5  Emu68 without the extensions      -> abort (wrong archive here)
-;   RC 10 no devicetree.resource            -> not under Emu68: warn, ask
-; On the standard archive RC 0 means the -rangeops one would serve this machine
-; better: say so, and let the user carry on or abort.
-; Other values (e.g. a corrupt tool) fall through - fail open.
-; ---------------------------------------------------------------------------
-(set #rangeops-rc (run "C/emu68check RANGEOPS" (safe)))
-(if (AND (NOT #rangeops-build) (= #rangeops-rc 0))
-    (message
-        (cat
-            "Your Emu68 has the dcache extensions, so the\n"
-            "-rangeops archive of this release suits it\n"
-            "better: its drivers do their cache work\n"
-            "inline, which makes the netdev Ethernet driver\n"
-            "with the bundled stack much faster.\n\n"
-            "Proceed installs this archive anyway; Abort\n"
-            "stops here, to fetch the -rangeops one."
-        )
-        (all)
-    )
-)
-(if #rangeops-build
-    (
-        (if (= #rangeops-rc 5)
-            (abort
-                (cat
-                    "Wrong archive for this machine.\n\n"
-                    "The xhci, genet and nvme drivers here use\n"
-                    "inline Emu68 cache opcodes that your Emu68\n"
-                    "does not support, so they would refuse to\n"
-                    "load after installation.\n\n"
-                    "Install the standard (non-rangeops) archive,\n"
-                    "or boot an Emu68 with the dcache extensions\n"
-                    "and try again."
+(if (= #version-rc 10)
+    (if (NOT (askbool
+                (prompt
+                    (cat
+                        "This Amiga does not run Emu68 now, so the\n"
+                        "installer cannot check its version.\n\n"
+                        "If you are preparing a disk for a PiStorm\n"
+                        "machine, make sure it starts Emu68 26.0 or\n"
+                        "newer.\n\n"
+                        "Continue installing anyway?"
+                    )
                 )
-            )
-        )
-        (if (= #rangeops-rc 10)
-            (if (NOT (askbool
-                        (prompt
-                            (cat
-                                "Emu68 was not detected here (there is no\n"
-                                "devicetree.resource), so the firmware feature\n"
-                                "these drivers need cannot be verified.\n\n"
-                                "If you are preparing a disk for a PiStorm\n"
-                                "machine, make sure it boots an Emu68 with the\n"
-                                "dcache extensions - otherwise use the standard\n"
-                                "archive.\n\n"
-                                "Continue installing anyway?"
-                            )
-                        )
-                        (help
-                            "Installing from a machine that is not the\n"
-                            "target (or not running Emu68 at all) is fine -\n"
-                            "the check simply cannot run here."
-                        )
-                        (default 0)
-                    ))
-                (abort
-                    "Installation cancelled: the rangeops firmware\n"
-                    "requirement could not be verified."
+                (help
+                    "Installing from a machine that is not the\n"
+                    "target is fine.  On an Emu68 older than 26.0\n"
+                    "most of the drivers do not load.\n\n"
+                    @askbool-help
                 )
-            )
+                (default 0)
+            ))
+        (abort
+            "Installation cancelled.  Nothing was changed."
         )
     )
 )
@@ -689,8 +618,7 @@
                 "The library is in memory before AmigaOS looks\n"
                 "in LIBS:, so deleting the file changes nothing.\n\n"
                 "Keep it if this disk also starts with an Emu68\n"
-                "older than 1.1.0-beta.1: the drivers there need\n"
-                "the file.\n\n"
+                "older than 1.1.0-beta.1, which needs the file.\n\n"
                 @askbool-help
             )
             (choices "Delete" "Keep")

@@ -10,6 +10,7 @@ Git submodules under `components/`, mostly with notes of their own. `add_stack_p
 |---|---|
 | `emu68-common` | Shared utilities: debug output, DMA memory, iomem, devicetree wrappers, the `emu68check` probe |
 | `emu68-gic400-library` | Library over the ARM GIC-400: MSI and all hardware interrupts |
+| `emu68-interrupt-library` | `interrupt.library` 2 with `gic-400.intc`, `rp1.intc`, `bcm2712-mip.intc` and a `gic400.library` forwarder: interrupt servers on any controller. Embedded in our Emu68, where the RP1 path of both xhci drivers uses it; in no archive (`docs/devicetree-plan.md`, section 5) |
 | `emu68-pcie-library` | BCM2711 PCIe bring-up, BAR assignment, MSI, the openpci API |
 | `emu68-xhci-driver-context` | `xhci.device` 6.x (branch `context_release`): Neptune's context HCD ABI only, a **matched pair** with the Neptune repo (`rondoval/neptune-usb-stack`, local checkout `neptune`), whose `docs/neptune-context-hcd-abi.md` and `docs/implementation-plan.md` govern the ABI |
 | `emu68-xhci-driver-legacy` | `xhci-legacy.device` 5.x (branch `main`, same repo): classic V1/V2 HCD ABI, for Poseidon 4.x; also runs on Neptune, without real USB 3.0 or streams |
@@ -41,8 +42,8 @@ Arguments go to `cmake --build`; configure-time options go through `EMU68_CONFIG
 ### Debug output and cache-op flavor
 
 - `EMU68_DEBUG_BACKEND` (`pistorm`, `serial`, `off`) applies stack-wide; `emu68-common` owns the mechanism. `Kprintf` formats with `fmt_vformat`: C argument rules, so `%d` is 32-bit and needs no `l`.
-- `EMU68_FORCE_LVO_CACHE_OPS` (`FLAVOR=lvo|rangeops` in `build.sh`) picks exec's cache calls or the inline Emu68 range opcodes; releases ship both. It decides throughput as well as compatibility: read [*The dcache extensions*](DEVELOPING.md#the-dcache-extensions) before advising on driver lines or reading benchmark numbers.
-- Official Emu68 releases up to 1.1.0-beta.1 lack the extensions. User-facing text names a newer Emu68 or the custom build, never just "update Emu68".
+- `EMU68_FORCE_LVO_CACHE_OPS` (`FLAVOR=lvo|rangeops` in `build.sh`) picks exec's cache calls (the default and every release) or the inline Emu68 range opcodes, kept for a comparison. Read [*The dcache extensions*](DEVELOPING.md#the-dcache-extensions) before reading benchmark numbers.
+- Emu68 has the extensions since 26.0, the oldest Emu68 the stack supports on any board.
 
 ## Driver source rules
 
@@ -135,10 +136,12 @@ The reasons are in `emu68-common/cmake/` (`Emu68CommonModuleLayout.cmake`, `Emu6
 - A query that must run in Pretend mode needs `(safe)`, or it returns 0 there.
 - The Installer language has no greyed-out choice: an empty string in a `choices` list hides that
   choice (Installer 42.6 and later), and that is the only way to take one away.
-- `gic400.library` is built but never packaged, installed or uploaded: Emu68 carries it since
-  1.1.0-beta.1, the oldest Emu68 the Installer accepts. The `/emu68` node's `version` is 1.1.0
-  for the alphas too, and the custom range-ops build calls itself 1.1.0-alpha.2 although it
-  carries the library, so the script asks both `emu68check VERSION` and `emu68check GIC400`.
+- `gic400.library` is built but never packaged, installed or uploaded: Emu68 carries it. The
+  script asks `emu68check VERSION` whether this is Emu68 26.0 or newer, and `emu68check GIC400`
+  whether the copy in `LIBS:` is unused and can go.
+- `emu68-interrupt-library` installs its five binaries to `Emu68/interrupt/` of the install tree, which
+  no archive takes, and the `package` target removes its autodoc, FD file and generated headers from
+  `Developer/`: it is released when Emu68 carries it and a driver uses it.
 - `emu68check`'s file queries look for a string only our build of that file carries; the string's first character must not recur in it.
 
 ## Validation
@@ -146,4 +149,4 @@ The reasons are in `emu68-common/cmake/` (`Emu68CommonModuleLayout.cmake`, `Emu6
 - Validate stack-wide from this repo when a change touches exported headers, generated SFD headers or CMake package config.
 - If a downstream component stops configuring, check that the upstream one was rebuilt **and installed** into the shared prefix first.
 - A missing component-local `build/` is no failure: the superbuild creates build trees lazily.
-- No automated tests at this level; correctness is verified on-device. Three components have a pytest suite in their `tests/`, started with `tests/run.sh`: `emu68-genet-driver-netdev`, `emu68-pcie-library` (host tests alone) and `emu68-vchiq-driver`. They build on the common harness in `emu68-common/testing/` (its `README.md`), which they take from the install tree: build the stack before running one, and put shared test code there, not in a component.
+- No automated tests at this level; correctness is verified on-device. Every component but `emu68-gic400-library` and `lwip-amiga` has a pytest suite in its `tests/`, started with `tests/run.sh`; those of `emu68-genet-driver-netdev` and `emu68-vchiq-driver` have hardware tests too, the others host tests alone. They build on the common harness in `emu68-common/testing/` (its `README.md`), which they take from the install tree: build the stack before running one, and put shared test code there, not in a component.

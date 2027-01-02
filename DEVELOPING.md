@@ -85,7 +85,7 @@ EMU68_CONFIGURE_ARGS="-DEMU68_DEBUG_BACKEND=serial" ./scripts/docker-build.sh
 | `EMU68_DEBUG_BACKEND` | `pistorm` | Where debug output goes: see [below](#debug-output) |
 | `EMU68_TIER` | `debug` | How much is emitted: see [below](#debug-output) |
 | `EMU68_PROFILE`, `EMU68_DEBUG`, `EMU68_TRACE` | empty | Components to pin to a tier |
-| `EMU68_FORCE_LVO_CACHE_OPS` | `OFF` | `ON` builds the standard archives, `OFF` the `-rangeops` ones: see [The dcache extensions](#the-dcache-extensions) |
+| `EMU68_FORCE_LVO_CACHE_OPS` | `ON` | `OFF` keeps the cache right with Emu68's own opcodes instead of through exec, for a comparison. Never for a release: see [The dcache extensions](#the-dcache-extensions) |
 | `EMU68_LTO` | `ON` | Link-time optimization |
 | `EMU68_VCHIQ_TEST_HOOKS` | `OFF` | Test-only commands in `vchiq.device`, for `emu68-vchiq-driver`'s test suite. Never for a release |
 | `M68K_CPU` | `68040` | `68000` `68010` `68020` `68040` `68060` `68080` |
@@ -152,39 +152,34 @@ section, unless a module is declared never to go there.
 The xhci lines have their own names and can sit side by side. `emu68check` is run
 from the archive and never copied to `C:`.
 
-The oldest Emu68 the stack supports is 1.1.0-beta.1, the first official one with its own
-`gic400.library`. The Installer stops on an older one that does not carry the library
-(`emu68check VERSION` and `GIC400`). Both are asked, as the custom build with the dcache
-extensions carries it but calls itself 1.1.0-alpha.2.
+The oldest Emu68 the stack supports is 26.0, on every board: it is the oldest one the
+drivers are tested on. The Installer stops on an older one (`emu68check VERSION`).
 
 ## The dcache extensions
 
-Keeping the cache right around DMA is what the drivers do most, and there are two ways
-to do it. That is why a release has two kinds of archive:
+Keeping the cache right around DMA is what the drivers do most. There are two ways to do it:
 
-| Archive | `EMU68_FORCE_LVO_CACHE_OPS` | How | Runs on |
-|---|---|---|---|
-| `emu68-drivers-<ver>.lha` | `ON` | Calls exec's `CachePreDMA` and `CachePostDMA` | Any Emu68 from 1.1.0-beta.1 on |
-| `emu68-drivers-<ver>-rangeops.lha` | `OFF` | `cache_ops.h` emits a private LINE-F opcode inline | An Emu68 with the dcache extensions |
+| `EMU68_FORCE_LVO_CACHE_OPS` | How |
+|---|---|
+| `ON`, the default and every release; the host tests need it too, as vamos does not know the opcode | Calls exec's `CachePreDMA` and `CachePostDMA`, which the `68040.library` in Emu68 serves |
+| `OFF`, for a comparison | `cache_ops.h` emits a private LINE-F opcode of Emu68 inline |
 
-Each also comes with `EMU68_DEBUG_BACKEND=serial`, which adds `-serial` to its name, so
-a release has four archives. The suffix runs against the default: a plain local build
-makes a `-rangeops` archive, while the unsuffixed published one is the standard build
-and keeps its historical name.
+Both use the same opcode in the end, and both are fast only on an Emu68 with the dcache
+extensions. Emu68 has them since 26.0, the oldest one the stack supports. An inline call saves 25
+to 80 ns. Measured on a CM4 and a Pi 5 (2027-01-02), the drivers' throughput and CPU load were the
+same either way, except for at most 0.7 % with small NVMe reads. So releases go through exec,
+and a new `68040.library` in Emu68 works with the drivers people already have.
 
-The extensions are in Emu68's `1_1_wip` but in no official release: 1.1.0-beta.1 lacks
-them, so the `-rangeops` archives need an Emu68 built from `1_1_wip` or
-[the custom build](https://github.com/rondoval/Emu68/releases/tag/v1.1-alpha-with-rangeops).
+A release has two archives, one with `EMU68_DEBUG_BACKEND=off` and one with `serial`, which
+adds `-serial` to its name. An archive built with `OFF` has `-rangeops` in its name; releases up to
+2.4.2 had those as well. GitHub still builds that variant, so that it goes on building, and
+does not publish it. **A build directory keeps the value it was first configured with:** delete one
+from before 3.0.0, or an unset option stays at the old default.
 
-The DMA paths assume this cache work is cheap. Without the extensions that fails, and
-the netdev driver with lwip-amiga ends up slower than the SANA-II driver, which is why
-[the README](README.md#what-to-download-and-install) steers those users to the SANA-II
-line.
-
-An Emu68 with the extensions advertises them as the `/emu68` device-tree property
-`dcache-range-ops`. Drivers built with the inline path check it
-(`emu68_has_dcache_range_ops()` in `emu68_features.h`) and refuse to load on firmware
-without it, rather than take a Line-F trap. The option reaches only the components that
+Emu68 advertises the extensions as the `/emu68` device-tree property `dcache-range-ops`, with a
+revision. Drivers built with the inline path accept revision 1 only
+(`emu68_has_dcache_range_ops()` in `emu68_features.h`) and refuse to load on any other, rather than
+take a Line-F trap. The option reaches only the components that
 use `cache_ops.h`: `emu68-xhci-driver-context`, `emu68-genet-driver-netdev`, `emu68-nvme-driver`
 and `emu68-vchiq-driver`.
 
@@ -262,13 +257,13 @@ compiles cleanly.
    ships in the archive, so write it for the people installing the drivers, and credit
    outside contributors.
 4. Update `installer/ReadMe.in` and `installer/Install.in` if a component or a shipped
-   file was added, removed or renamed. Check that the docs' Emu68 requirement, "newer
-   than 1.1.0-beta.1", still names the newest official release.
+   file was added, removed or renamed. Check that the Emu68 versions the docs ask for
+   are still right.
 5. Open the PR and merge it.
 6. Tag the release by hand:
    ```sh
    git tag v<stack-version> && git push origin v<stack-version>
    ```
-   The tag starts `.github/workflows/release.yml`, which builds all four archives and
+   The tag starts `.github/workflows/release.yml`, which builds both archives and
    publishes them as a GitHub Release, with the `VERSIONS.txt` CMake generates as its
    text.
